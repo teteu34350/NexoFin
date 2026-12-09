@@ -8,6 +8,7 @@ import type {
   GoalContribution,
   MetaEntry,
   Profile,
+  Receivable,
   Recurrence,
   Settings,
   Snapshot,
@@ -24,7 +25,7 @@ import { defaultAccounts, defaultCategories, defaultProfile, defaultSettings } f
  * os dados do usuário durante atualizações do app.
  */
 export const DB_NAME = 'nexofin';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export class NexoFinDB extends Dexie {
   accounts!: EntityTable<Account, 'id'>;
@@ -34,6 +35,7 @@ export class NexoFinDB extends Dexie {
   goals!: EntityTable<Goal, 'id'>;
   goalContributions!: EntityTable<GoalContribution, 'id'>;
   budgets!: EntityTable<Budget, 'id'>;
+  receivables!: EntityTable<Receivable, 'id'>;
   profile!: EntityTable<Profile, 'id'>;
   settings!: EntityTable<Settings, 'id'>;
   backupLogs!: EntityTable<BackupLog, 'id'>;
@@ -59,8 +61,8 @@ export class NexoFinDB extends Dexie {
       meta: 'key',
     });
 
-    // Exemplo de migração futura:
-    // this.version(2).stores({ tags: 'id, name' }).upgrade(async tx => { ... });
+    // v2: "Quem me deve" (valores a receber de outras pessoas)
+    this.version(2).stores({ receivables: 'id, dueDate, person' });
 
     this.on('populate', async (tx) => {
       const now = new Date().toISOString();
@@ -91,6 +93,7 @@ export const DATA_TABLES = [
   'goals',
   'goalContributions',
   'budgets',
+  'receivables',
   'profile',
   'settings',
 ] as const;

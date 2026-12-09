@@ -1,4 +1,4 @@
-import { BarChart3, Calculator, ChevronRight, Download, PiggyBank, PieChart, Receipt, Repeat, Settings, ShieldCheck, Tags, type LucideIcon } from 'lucide-react';
+import { BarChart3, Calculator, ChevronRight, Download, HandCoins, PiggyBank, PieChart, Receipt, Repeat, Settings, ShieldCheck, Tags, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Avatar, PageHeader } from '../components/ui/PageHeader';
 import { useApp } from '../context/AppContext';
@@ -10,6 +10,7 @@ const GROUPS: { title: string; items: { to: string; label: string; icon: LucideI
     items: [
       { to: '/gastos', label: 'Para onde foi meu dinheiro', icon: Receipt },
       { to: '/caixinhas', label: 'Caixinhas', icon: PiggyBank },
+      { to: '/quem-me-deve', label: 'Quem me deve', icon: HandCoins },
       { to: '/recorrentes', label: 'Despesas recorrentes', icon: Repeat },
       { to: '/orcamento', label: 'Orçamento mensal', icon: PieChart },
     ],

@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   Calculator,
+  HandCoins,
   Home,
   LayoutGrid,
   Mic,
@@ -31,6 +32,7 @@ const SIDE: { section: string | null; items: NavItem[] }[] = [
     { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight },
     { to: '/gastos', label: 'Gastos', icon: Receipt },
     { to: '/caixinhas', label: 'Caixinhas', icon: PiggyBank },
+    { to: '/quem-me-deve', label: 'Quem me deve', icon: HandCoins },
     { to: '/recorrentes', label: 'Recorrentes', icon: Repeat },
   ] },
   { section: 'Planejamento', items: [

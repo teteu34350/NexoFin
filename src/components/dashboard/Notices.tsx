@@ -1,12 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { FlaskConical, ShieldAlert } from 'lucide-react';
+import { FlaskConical, HandCoins, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../../db/database';
 import { useApp } from '../../context/AppContext';
 import { useFeedback } from '../../context/FeedbackContext';
 import { hasDemoData, removeDemoData } from '../../services/demo';
-import { diffDays, localDateOf, todayISO } from '../../utils/dates';
+import { groupByPerson } from '../../services/receivables';
+import { Money } from '../ui/Money';
+import { addDays, diffDays, localDateOf, todayISO } from '../../utils/dates';
 
 /** Lembrete discreto quando o backup está desatualizado (ou nunca foi feito). */
 export function BackupReminder() {
@@ -27,6 +29,44 @@ export function BackupReminder() {
       <span>
         <strong>{days === null ? 'Você ainda não fez backup.' : `Último backup há ${days} dias.`}</strong>{' '}
         <span className="muted">Seus dados existem só neste aparelho. Toque para fazer um backup agora.</span>
+      </span>
+    </Link>
+  );
+}
+
+/** "Quem me deve": avisa só quando alguém está atrasado ou combinou de pagar hoje/amanhã. */
+export function ReceivablesNotice() {
+  const today = todayISO();
+  const due = useLiveQuery(async () => {
+    const groups = groupByPerson(await db.receivables.toArray(), today);
+    return groups.filter((g) => g.nextDue && g.nextDue <= addDays(today, 1));
+  }, [today]);
+  if (!due?.length) return null;
+  const late = due.filter((g) => g.nextDue! < today);
+  const first = due[0];
+  const when = first.nextDue! < today ? 'está atrasado' : first.nextDue === today ? 'combinou de pagar hoje' : 'paga amanhã';
+  return (
+    <Link to="/quem-me-deve" className={`banner ${late.length ? 'warning' : 'info'}`} style={{ color: 'inherit' }}>
+      <HandCoins size={20} />
+      <span>
+        {due.length === 1 ? (
+          <>
+            <strong>
+              {first.person} {when}
+            </strong>{' '}
+            <span className="muted">
+              · <Money value={first.remaining} />
+            </span>
+          </>
+        ) : (
+          <>
+            <strong>{due.length} pessoas para cobrar</strong>{' '}
+            <span className="muted">
+              · <Money value={due.reduce((s, g) => s + g.remaining, 0)} />
+              {late.length > 0 && ` · ${late.length} atrasada${late.length > 1 ? 's' : ''}`}
+            </span>
+          </>
+        )}
       </span>
     </Link>
   );

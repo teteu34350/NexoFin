@@ -14,6 +14,7 @@ import Transactions from './pages/Transactions';
 // Páginas menos usadas são carregadas sob demanda (e ficam no cache offline).
 const Accounts = lazy(() => import('./pages/Accounts'));
 const Caixinhas = lazy(() => import('./pages/Caixinhas'));
+const Receivables = lazy(() => import('./pages/Receivables'));
 const Spending = lazy(() => import('./pages/Spending'));
 const Recurring = lazy(() => import('./pages/Recurring'));
 const Goals = lazy(() => import('./pages/Goals'));
@@ -71,6 +72,7 @@ export default function App() {
                     <Route path="gastos" element={<Spending />} />
                     <Route path="contas" element={<Accounts />} />
                     <Route path="caixinhas" element={<Caixinhas />} />
+                    <Route path="quem-me-deve" element={<Receivables />} />
                     <Route path="recorrentes" element={<Recurring />} />
                     <Route path="metas" element={<Goals />} />
                     <Route path="metas/:id" element={<GoalDetail />} />

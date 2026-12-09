@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BalanceChart, CategoryDonut, IncomeExpenseChart, MonthlyHistoryChart } from '../components/charts/LazyCharts';
-import { BackupReminder, DemoDataNotice } from '../components/dashboard/Notices';
+import { BackupReminder, DemoDataNotice, ReceivablesNotice } from '../components/dashboard/Notices';
 import { TransactionRow } from '../components/transactions/TransactionRow';
 import { EmptyState, ProgressBar } from '../components/ui/Controls';
 import { Money } from '../components/ui/Money';
@@ -128,6 +128,7 @@ export default function Dashboard() {
 
       <DemoDataNotice />
       <BackupReminder />
+      <ReceivablesNotice />
 
       {carryOn ? (
         <section className="hero" aria-label="Saldo">

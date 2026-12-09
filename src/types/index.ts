@@ -97,6 +97,26 @@ export interface GoalContribution extends BaseRecord {
   note?: string;
 }
 
+/** Pagamento (total ou parcial) recebido de quem estava devendo. */
+export interface ReceivablePayment {
+  id: string;
+  amount: Cents;
+  date: ISODate;
+  /** Entrada criada no saldo ao registrar o pagamento (opcional). */
+  transactionId?: string;
+}
+
+/** Dinheiro que alguém deve para você ("Quem me deve"). */
+export interface Receivable extends BaseRecord {
+  person: string;
+  description?: string;
+  amount: Cents; // total devido
+  /** Data combinada para pagar. */
+  dueDate?: ISODate;
+  notes?: string;
+  payments: ReceivablePayment[];
+}
+
 export interface Budget extends BaseRecord {
   month: MonthKey;
   categoryId: string;

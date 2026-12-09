@@ -106,6 +106,25 @@ export const goalContributionSchema = z.object({
   note: text(300).optional(),
 });
 
+export const receivableSchema = z.object({
+  ...base,
+  person: text(60).min(1, 'Informe quem está devendo'),
+  description: text(120).optional(),
+  amount: cents.refine((v) => v > 0, 'O valor deve ser maior que zero'),
+  dueDate: isoDate.optional(),
+  notes: text(1000).optional(),
+  payments: z
+    .array(
+      z.object({
+        id,
+        amount: cents.refine((v) => v > 0, 'O valor deve ser maior que zero'),
+        date: isoDate,
+        transactionId: id.optional(),
+      }),
+    )
+    .max(500),
+});
+
 export const budgetSchema = z.object({
   ...base,
   month: z.string().regex(/^\d{4}-\d{2}$/),

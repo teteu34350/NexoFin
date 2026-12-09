@@ -12,6 +12,7 @@ import {
   goalContributionSchema,
   goalSchema,
   profileSchema,
+  receivableSchema,
   recurrenceSchema,
   settingsSchema,
   transactionSchema,
@@ -24,7 +25,7 @@ import {
  *   app: "NexoFin", format: "nexofin-backup", version: 1,
  *   dbVersion, appVersion, exportedAt, counts: {...},
  *   data: { accounts: [], categories: [], transactions: [], recurrences: [],
- *           goals: [], goalContributions: [], budgets: [], profile: [], settings: [] }
+ *           goals: [], goalContributions: [], budgets: [], receivables: [], profile: [], settings: [] }
  * }
  *
  * Backup protegido por senha:
@@ -69,6 +70,7 @@ export const TABLE_LABELS: Record<DataTable, string> = {
   goals: 'Metas',
   goalContributions: 'Aportes e retiradas das metas',
   budgets: 'Orçamentos',
+  receivables: 'Quem me deve',
   profile: 'Perfil (inclui foto)',
   settings: 'Configurações',
 };
@@ -81,6 +83,7 @@ const SCHEMAS: Record<DataTable, z.ZodType> = {
   goals: goalSchema,
   goalContributions: goalContributionSchema,
   budgets: budgetSchema,
+  receivables: receivableSchema,
   profile: profileSchema,
   settings: settingsSchema,
 };
