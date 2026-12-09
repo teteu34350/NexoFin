@@ -7,6 +7,7 @@ import { ValidationError } from '../../services/schemas';
 import { deleteTransaction, duplicateTransaction, saveTransaction } from '../../services/transactions';
 import { db } from '../../db/database';
 import { DEFAULT_CATEGORY_ORDER } from '../../db/defaults';
+import type { TransactionPreset } from '../../context/EditorContext';
 import type { PaymentMethod, Transaction, TransactionType } from '../../types';
 import { addDays, todayISO } from '../../utils/dates';
 import { centsToInput, parseMoney, validateAmount } from '../../utils/money';
@@ -23,23 +24,32 @@ const LAST_PAYMENT = 'nexofin:lastPayment';
 interface Props {
   initialType?: TransactionType;
   transaction?: Transaction;
+  preset?: TransactionPreset;
   onClose: () => void;
 }
 
-export function TransactionForm({ initialType = 'expense', transaction, onClose }: Props) {
+export function TransactionForm({ initialType = 'expense', transaction, preset, onClose }: Props) {
   const { toast, error, confirm } = useFeedback();
-  const accounts = useAccounts(false);
+  const allAccounts = useAccounts(false);
   const categories = useCategories();
   const editing = Boolean(transaction);
 
   const [type, setType] = useState<TransactionType>(transaction?.type ?? initialType);
+  // Caixinhas (contas do tipo reserva) só aparecem em transferências (Guardar/Resgatar).
+  const accounts = useMemo(() => {
+    if (!allAccounts) return undefined;
+    const everyday = allAccounts.filter((a) => a.type !== 'reserve');
+    return type === 'transfer' || !everyday.length ? allAccounts : everyday;
+  }, [allAccounts, type]);
+  /** Com uma conta só, ela é usada sem perguntar. */
+  const singleAccount = accounts?.length === 1;
   const [amount, setAmount] = useState(transaction ? centsToInput(transaction.amount) : '');
-  const [description, setDescription] = useState(transaction?.description ?? '');
+  const [description, setDescription] = useState(transaction?.description ?? preset?.description ?? '');
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [date, setDate] = useState(transaction?.date ?? todayISO());
-  const [accountId, setAccountId] = useState(transaction?.accountId ?? localStorage.getItem(LAST_ACCOUNT) ?? '');
-  const [toAccountId, setToAccountId] = useState(transaction?.toAccountId ?? '');
+  const [accountId, setAccountId] = useState(transaction?.accountId ?? preset?.accountId ?? localStorage.getItem(LAST_ACCOUNT) ?? '');
+  const [toAccountId, setToAccountId] = useState(transaction?.toAccountId ?? preset?.toAccountId ?? '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>(transaction?.paymentMethod ?? ((localStorage.getItem(LAST_PAYMENT) as PaymentMethod) || 'pix'));
   const [notes, setNotes] = useState(transaction?.notes ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -295,8 +305,8 @@ export function TransactionForm({ initialType = 'expense', transaction, onClose 
             </p>
           </div>
         ) : (
-          <div className={`form-grid ${type === 'expense' ? 'two' : ''}`}>
-            <Field label={type === 'income' ? 'Recebido em' : 'Conta ou carteira'}>
+          <div className={`form-grid ${type === 'expense' && !singleAccount ? 'two' : ''}`}>
+            {!singleAccount && <Field label={type === 'income' ? 'Recebido em' : 'Conta ou carteira'}>
               {(id) => (
                 <select id={id} className="select" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                   {accounts?.map((a) => (
@@ -306,7 +316,7 @@ export function TransactionForm({ initialType = 'expense', transaction, onClose 
                   ))}
                 </select>
               )}
-            </Field>
+            </Field>}
             {type === 'expense' && (
               <Field label="Forma de pagamento">
                 {(id) => (

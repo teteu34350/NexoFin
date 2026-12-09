@@ -9,3 +9,4 @@ nexofin-backup*.json
 *.nexofin.json
 *.xlsx
 *.csv
+*.pdf

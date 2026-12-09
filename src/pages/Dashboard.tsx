@@ -136,9 +136,6 @@ export default function Dashboard() {
             <Money value={balance?.now ?? 0} />
           </div>
           <div className="forecast-detail" style={{ marginTop: 8 }}>
-            <Link to="/contas">
-              {accounts!.length} {accounts!.length === 1 ? 'conta' : 'contas'}
-            </Link>
             {!noData && balance && (
               <span>
                 <Money value={balance.now - balance.prev} signed tone="auto" /> desde o fim do mês anterior

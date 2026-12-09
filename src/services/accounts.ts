@@ -8,7 +8,7 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   cash: 'Dinheiro em espécie',
   checking: 'Conta corrente',
   savings: 'Poupança',
-  reserve: 'Reserva financeira',
+  reserve: 'Caixinha / reserva',
   investment: 'Investimentos',
   other: 'Outra',
 };
