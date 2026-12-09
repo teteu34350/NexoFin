@@ -58,16 +58,11 @@ export default function Dashboard() {
     const s = summarize(txs, period);
     const prev = summarize(txs, prevPeriod);
     const isPast = period.end < today;
-    const balanceDate = isPast ? period.end : today < period.start ? period.end : today;
-    const balance = balanceAt(accounts, txs, balanceDate);
-    const prevBalance = balanceAt(accounts, txs, prevPeriod.end);
     return {
       s,
       prev,
       isPast,
       isCurrent: month === currentMonth,
-      balance,
-      prevBalance,
       committed: s.income ? (s.expense / s.income) * 100 : null,
       prevCommitted: prev.income ? (prev.expense / prev.income) * 100 : null,
       sixMonths: monthlySeries(txs, addMonthKey(month, -5), month, settings.monthStartDay),
@@ -86,15 +81,16 @@ export default function Dashboard() {
     return listOccurrences(recurrences.filter((r) => r.type === 'expense'), txs, today, addDays(today, 7)).filter((o) => !o.transactionId).slice(0, 4);
   }, [recurrences, txs, today]);
 
-  // Saldo previsto: desconta vencimentos ainda não pagos até o fim do mês exibido
+  // Saldo previsto para o fim do mês exibido: tudo o que já foi lançado até lá,
+  // menos as contas recorrentes ainda não pagas e mais as entradas fixas ainda não recebidas
+  // (vencidas ou não). Meses passados mostram o saldo real no fim do mês.
   const forecast = useMemo(() => {
-    if (!recurrences || !txs || !accounts || !data || data.isPast) return null;
+    if (!recurrences || !txs || !accounts || !data) return null;
+    const endBalance = balanceAt(accounts, txs, period.end);
+    if (data.isPast) return { expense: 0, income: 0, expenseCount: 0, incomeCount: 0, value: endBalance };
     const from = periodOf(currentMonth, settings.monthStartDay).start;
     const pending = pendingForecast(recurrences, txs, from, period.end);
-    const endBalance = balanceAt(accounts, txs, period.end);
-    const scheduled = endBalance - data.balance; // lançamentos já registrados com data futura
-    if (!pending.expenseCount && !pending.incomeCount && !scheduled) return null;
-    return { ...pending, scheduled, value: endBalance - pending.expense + pending.income };
+    return { ...pending, value: endBalance - pending.expense + pending.income };
   }, [recurrences, txs, accounts, data, currentMonth, settings.monthStartDay, period.end]);
 
   const budgetAlerts = useMemo(() => {
@@ -126,50 +122,34 @@ export default function Dashboard() {
 
       <BackupReminder />
 
-      <section className="hero" aria-label="Saldo">
-        <div className="hero-label">{data.isPast ? 'Saldo no fim do mês' : 'Saldo atual'}</div>
-        <div className="hero-value">
-          <Money value={data.balance} />
-        </div>
-        <div className="row small muted" style={{ marginTop: 6, gap: 10 }}>
-          <Link to="/contas" className="small">
-            {accounts!.length} {accounts!.length === 1 ? 'conta' : 'contas'}
-          </Link>
-          {!noData && (
-            <span>
-              <Money value={data.balance - data.prevBalance} signed tone="auto" /> desde o fim do mês anterior
-            </span>
+      <section className="hero" aria-label="Saldo previsto">
+        <div className="hero-label">
+          {data.isPast ? (
+            'Saldo no fim do mês'
+          ) : (
+            <>
+              <CalendarClock size={15} /> Previsto para o fim do mês
+            </>
           )}
         </div>
-        {forecast && (
-          <Link to="/recorrentes" className="forecast" aria-label="Saldo previsto para o fim do mês">
-            <div className="forecast-main">
-              <span className="forecast-label">
-                <CalendarClock size={15} /> Previsto para o fim do mês
-              </span>
-              <span className={`forecast-value ${forecast.value < 0 ? 'expense' : ''}`}>
-                <Money value={forecast.value} />
-              </span>
-            </div>
-            <div className="forecast-detail">
-              {forecast.expenseCount > 0 && (
-                <span>
-                  <Money value={-forecast.expense} signed /> em {forecast.expenseCount} {forecast.expenseCount === 1 ? 'conta a vencer' : 'contas a vencer'}
-                </span>
-              )}
-              {forecast.incomeCount > 0 && (
-                <span>
-                  <Money value={forecast.income} signed /> em {forecast.incomeCount === 1 ? 'entrada prevista' : `${forecast.incomeCount} entradas previstas`}
-                </span>
-              )}
-              {forecast.scheduled !== 0 && (
-                <span>
-                  <Money value={forecast.scheduled} signed /> em lançamentos agendados
-                </span>
-              )}
-            </div>
+        <div className={`hero-value ${forecast && forecast.value < 0 ? 'expense' : ''}`}>
+          <Money value={forecast?.value ?? 0} />
+        </div>
+        <div className="forecast-detail" style={{ marginTop: 8 }}>
+          <Link to="/contas">
+            {accounts!.length} {accounts!.length === 1 ? 'conta' : 'contas'}
           </Link>
-        )}
+          {forecast && forecast.incomeCount > 0 && (
+            <Link to="/recorrentes" className="muted">
+              <Money value={forecast.income} signed tone="income" /> em {forecast.incomeCount} {forecast.incomeCount === 1 ? 'entrada prevista' : 'entradas previstas'}
+            </Link>
+          )}
+          {forecast && forecast.expenseCount > 0 && (
+            <Link to="/recorrentes" className="muted">
+              <Money value={-forecast.expense} signed tone="expense" /> em {forecast.expenseCount} {forecast.expenseCount === 1 ? 'conta a vencer' : 'contas a vencer'}
+            </Link>
+          )}
+        </div>
       </section>
 
       <section className="stats" aria-label="Resumo do mês">

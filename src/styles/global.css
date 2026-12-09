@@ -541,37 +541,6 @@ a.list-item:hover {
   margin-top: 6px;
   font-variant-numeric: tabular-nums;
 }
-.forecast {
-  display: block;
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: inherit;
-  text-decoration: none;
-}
-.forecast-main {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.forecast-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 550;
-  color: var(--text-2);
-}
-.forecast-value {
-  font-size: 22px;
-  font-weight: 680;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
 .forecast-detail {
   display: flex;
   flex-wrap: wrap;
