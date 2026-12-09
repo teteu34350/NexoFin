@@ -94,6 +94,7 @@ export function defaultSettings(now: string): Settings {
     notifications: false,
     notifyDaysBefore: 3,
     backupReminderDays: 7,
+    carryOverBalance: false,
     updatedAt: now,
   };
 }

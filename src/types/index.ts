@@ -127,6 +127,8 @@ export interface Settings {
   notifications: boolean;
   notifyDaysBefore: number;
   backupReminderDays: number;
+  /** Soma ao mês a sobra (ou falta) acumulada dos meses anteriores. Opcional: ausente = desligado. */
+  carryOverBalance?: boolean;
   updatedAt: ISODateTime;
 }
 

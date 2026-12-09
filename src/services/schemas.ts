@@ -134,6 +134,7 @@ export const settingsSchema = z.object({
   notifications: z.boolean(),
   notifyDaysBefore: z.number().int().min(0).max(30),
   backupReminderDays: z.number().int().min(1).max(365),
+  carryOverBalance: z.boolean().optional(),
   updatedAt: isoDateTime,
 });
 

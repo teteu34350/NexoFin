@@ -1,7 +1,8 @@
 import { db } from '../db/database';
-import type { Cents, Frequency, ISODate, PaymentMethod, Recurrence, Transaction } from '../types';
+import type { Account, Cents, Frequency, ISODate, PaymentMethod, Recurrence, Transaction } from '../types';
 import { addDays, todayISO } from '../utils/dates';
 import { newId, nowISO } from '../utils/id';
+import { balanceAt } from '../utils/finance';
 import { occurrencesBetween } from '../utils/recurrence';
 import { recurrenceSchema, validate } from './schemas';
 
@@ -174,6 +175,15 @@ export interface MonthForecast extends PendingForecast {
  * Previsão considerando apenas o próprio mês: não inclui saldo de meses anteriores
  * nem saldo inicial das contas. Transferências não contam (só mudam o dinheiro de lugar).
  */
+/**
+ * Sobra acumulada antes de uma data: o saldo de todas as contas no dia anterior
+ * (saldo inicial + entradas − despesas; transferências se anulam). Usada quando o usuário
+ * liga "Levar sobra para o próximo mês".
+ */
+export function carryOverBefore(accounts: Account[], txs: Transaction[], before: ISODate): Cents {
+  return balanceAt(accounts, txs, addDays(before, -1));
+}
+
 export function monthForecast(recs: Recurrence[], txs: Transaction[], period: { start: ISODate; end: ISODate }): MonthForecast {
   let postedIncome = 0;
   let postedExpense = 0;

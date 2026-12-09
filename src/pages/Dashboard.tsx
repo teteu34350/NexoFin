@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BalanceChart, CategoryDonut, IncomeExpenseChart, MonthlyHistoryChart } from '../components/charts/LazyCharts';
-import { BackupReminder } from '../components/dashboard/Notices';
+import { BackupReminder, DemoDataNotice } from '../components/dashboard/Notices';
 import { TransactionRow } from '../components/transactions/TransactionRow';
 import { EmptyState, ProgressBar } from '../components/ui/Controls';
 import { Money } from '../components/ui/Money';
@@ -15,9 +15,9 @@ import { useFeedback } from '../context/FeedbackContext';
 import { db } from '../db/database';
 import { useAccounts, useById, useCategories, useRecurrences, useTransactions } from '../hooks/useData';
 import { loadDemoData } from '../services/demo';
-import { listOccurrences, monthForecast } from '../services/recurrences';
+import { carryOverBefore, listOccurrences, monthForecast } from '../services/recurrences';
 import { addDays, addMonthKey, longDateLabel, periodOf, relativeDayLabel, todayISO } from '../utils/dates';
-import { change, dailyBalanceSeries, monthlySeries, summarize, totalsByCategory } from '../utils/finance';
+import { balanceAt, change, dailyBalanceSeries, monthlySeries, summarize, totalsByCategory } from '../utils/finance';
 import { formatPercent } from '../utils/money';
 
 function Delta({ value, invert }: { value: number | null; invert?: boolean }) {
@@ -81,12 +81,23 @@ export default function Dashboard() {
     return listOccurrences(recurrences.filter((r) => r.type === 'expense'), txs, today, addDays(today, 7)).filter((o) => !o.transactionId).slice(0, 4);
   }, [recurrences, txs, today]);
 
-  // Previsto para o fim do mês: considera só o mês exibido (sem saldo de meses anteriores).
-  // Entradas − despesas já lançadas, mais entradas fixas a receber, menos contas a vencer.
+  // Previsto para o fim do mês: entradas − despesas já lançadas, mais entradas fixas a receber,
+  // menos contas a vencer. Por padrão considera só o mês exibido; com "Levar sobra para o
+  // próximo mês" ligado, soma também a sobra (ou falta) acumulada dos meses anteriores.
+  const carryOn = settings.carryOverBalance === true;
   const forecast = useMemo(() => {
     if (!recurrences || !txs) return null;
-    return monthForecast(recurrences, txs, period);
-  }, [recurrences, txs, period]);
+    const month = monthForecast(recurrences, txs, period);
+    const carry = carryOn && accounts ? carryOverBefore(accounts, txs, period.start) : 0;
+    return { ...month, carry, value: month.value + carry };
+  }, [recurrences, txs, accounts, period, carryOn]);
+
+  // Saldo atual (só com a opção ligada): saldo real das contas hoje, ou no fim do mês exibido.
+  const balance = useMemo(() => {
+    if (!carryOn || !accounts || !txs) return null;
+    const at = period.end < today || today < period.start ? period.end : today;
+    return { now: balanceAt(accounts, txs, at), prev: carryOverBefore(accounts, txs, period.start) };
+  }, [carryOn, accounts, txs, period, today]);
 
   const budgetAlerts = useMemo(() => {
     if (!budgets || !txs) return [];
@@ -115,35 +126,81 @@ export default function Dashboard() {
         <MonthSwitcher />
       </div>
 
+      <DemoDataNotice />
       <BackupReminder />
 
-      <section className="hero" aria-label="Saldo previsto">
-        <div className="hero-label">
-          {data.isPast ? (
-            'Resultado do mês'
-          ) : (
-            <>
-              <CalendarClock size={15} /> Previsto para o fim do mês
-            </>
-          )}
-        </div>
-        <div className={`hero-value ${forecast && forecast.value < 0 ? 'expense' : ''}`}>
-          <Money value={forecast?.value ?? 0} />
-        </div>
-        <div className="forecast-detail" style={{ marginTop: 8 }}>
-          {forecast && forecast.incomeCount + forecast.expenseCount === 0 && <span className="muted">Entradas menos despesas deste mês</span>}
-          {forecast && forecast.incomeCount > 0 && (
-            <Link to="/recorrentes" className="muted">
-              <Money value={forecast.income} signed tone="income" /> em {forecast.incomeCount} {forecast.incomeCount === 1 ? 'entrada prevista' : 'entradas previstas'}
+      {carryOn ? (
+        <section className="hero" aria-label="Saldo">
+          <div className="hero-label">{data.isPast ? 'Saldo no fim do mês' : 'Saldo atual'}</div>
+          <div className={`hero-value ${balance && balance.now < 0 ? 'expense' : ''}`}>
+            <Money value={balance?.now ?? 0} />
+          </div>
+          <div className="forecast-detail" style={{ marginTop: 8 }}>
+            <Link to="/contas">
+              {accounts!.length} {accounts!.length === 1 ? 'conta' : 'contas'}
+            </Link>
+            {!noData && balance && (
+              <span>
+                <Money value={balance.now - balance.prev} signed tone="auto" /> desde o fim do mês anterior
+              </span>
+            )}
+          </div>
+          {!data.isPast && forecast && (
+            <Link to="/recorrentes" className="forecast" aria-label="Saldo previsto para o fim do mês">
+              <div className="forecast-main">
+                <span className="forecast-label">
+                  <CalendarClock size={15} /> Previsto para o fim do mês
+                </span>
+                <span className={`forecast-value ${forecast.value < 0 ? 'expense' : ''}`}>
+                  <Money value={forecast.value} />
+                </span>
+              </div>
+              {forecast.incomeCount + forecast.expenseCount > 0 && (
+                <div className="forecast-detail">
+                  {forecast.incomeCount > 0 && (
+                    <span>
+                      <Money value={forecast.income} signed tone="income" /> em {forecast.incomeCount} {forecast.incomeCount === 1 ? 'entrada prevista' : 'entradas previstas'}
+                    </span>
+                  )}
+                  {forecast.expenseCount > 0 && (
+                    <span>
+                      <Money value={-forecast.expense} signed tone="expense" /> em {forecast.expenseCount} {forecast.expenseCount === 1 ? 'conta a vencer' : 'contas a vencer'}
+                    </span>
+                  )}
+                </div>
+              )}
             </Link>
           )}
-          {forecast && forecast.expenseCount > 0 && (
-            <Link to="/recorrentes" className="muted">
-              <Money value={-forecast.expense} signed tone="expense" /> em {forecast.expenseCount} {forecast.expenseCount === 1 ? 'conta a vencer' : 'contas a vencer'}
-            </Link>
-          )}
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section className="hero" aria-label="Saldo previsto">
+          <div className="hero-label">
+            {data.isPast ? (
+              'Resultado do mês'
+            ) : (
+              <>
+                <CalendarClock size={15} /> Previsto para o fim do mês
+              </>
+            )}
+          </div>
+          <div className={`hero-value ${forecast && forecast.value < 0 ? 'expense' : ''}`}>
+            <Money value={forecast?.value ?? 0} />
+          </div>
+          <div className="forecast-detail" style={{ marginTop: 8 }}>
+            {forecast && forecast.incomeCount + forecast.expenseCount === 0 && <span className="muted">Entradas menos despesas deste mês</span>}
+            {forecast && forecast.incomeCount > 0 && (
+              <Link to="/recorrentes" className="muted">
+                <Money value={forecast.income} signed tone="income" /> em {forecast.incomeCount} {forecast.incomeCount === 1 ? 'entrada prevista' : 'entradas previstas'}
+              </Link>
+            )}
+            {forecast && forecast.expenseCount > 0 && (
+              <Link to="/recorrentes" className="muted">
+                <Money value={-forecast.expense} signed tone="expense" /> em {forecast.expenseCount} {forecast.expenseCount === 1 ? 'conta a vencer' : 'contas a vencer'}
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="stats" aria-label="Resumo do mês">
         <div className="stat">

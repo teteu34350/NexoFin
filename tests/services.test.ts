@@ -4,7 +4,7 @@ import { deleteAccount, saveAccount } from '../src/services/accounts';
 import { copyBudgets, setBudget } from '../src/services/budgets';
 import { deleteCategory, saveCategory } from '../src/services/categories';
 import { addContribution, deleteGoal, saveGoal } from '../src/services/goals';
-import { listOccurrences, monthForecast, pendingForecast, processRecurrences, registerOccurrence, saveRecurrence } from '../src/services/recurrences';
+import { carryOverBefore, listOccurrences, monthForecast, pendingForecast, processRecurrences, registerOccurrence, saveRecurrence } from '../src/services/recurrences';
 import { deleteTransaction, duplicateTransaction, saveTransaction } from '../src/services/transactions';
 import { loadDemoData, removeDemoData } from '../src/services/demo';
 import { balanceAt, balancesByAccount, summarize } from '../src/utils/finance';
@@ -159,6 +159,20 @@ describe('recorrências', () => {
     const f = monthForecast([sal, alu], await db.transactions.toArray(), dez);
     expect(f.value).toBe(95000);
     expect(f.expenseCount).toBe(0);
+  });
+
+  it('sobra dos meses anteriores: saldo das contas antes do mês (transferências se anulam)', async () => {
+    await income(200000, '2026-10-05');
+    await expense(150000, '2026-10-20');
+    await expense(80000, '2026-11-10');
+    await income(100000, '2026-11-05');
+    await saveTransaction({ type: 'transfer', description: 'Guardar', amount: 30000, date: '2026-11-06', accountId: 'acc-wallet', toAccountId: (await db.accounts.add({ id: 'acc-res', name: 'Reserva', type: 'reserve', initialBalance: 50000, color: '#000', archived: false, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }), 'acc-res') });
+    await expense(1000, '2026-12-01'); // do próprio mês: não entra na sobra
+    const txs = await db.transactions.toArray();
+    const accs = await db.accounts.toArray(); // Reserva começa com 500,00 de saldo inicial
+    expect(carryOverBefore(accs, txs, '2026-10-01')).toBe(50000);
+    expect(carryOverBefore(accs, txs, '2026-11-01')).toBe(100000);
+    expect(carryOverBefore(accs, txs, '2026-12-01')).toBe(120000);
   });
 
   it('previsão do mês desconta só vencimentos ainda não pagos', async () => {

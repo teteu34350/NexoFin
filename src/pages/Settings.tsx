@@ -83,6 +83,9 @@ export default function Settings() {
           <Row title="Mostrar centavos">
             <Switch checked={settings.showCents} onChange={(v) => set({ showCents: v })} label="Mostrar centavos" />
           </Row>
+          <Row title="Levar sobra para o próximo mês" hint="Mostra o Saldo atual das contas no Início, e o que sobrar (ou faltar) em um mês passa para o seguinte. Desligado, cada mês mostra só o próprio resultado.">
+            <Switch checked={settings.carryOverBalance === true} onChange={(v) => set({ carryOverBalance: v })} label="Levar sobra para o próximo mês" />
+          </Row>
           <Row title="Primeiro dia do mês financeiro" hint="Ex.: se seu salário cai dia 5, use 5 — o mês vai de 5 a 4.">
             <select className="select" style={{ width: 90 }} value={settings.monthStartDay} onChange={(e) => set({ monthStartDay: Number(e.target.value) })} aria-label="Primeiro dia do mês financeiro">
               {Array.from({ length: 28 }, (_, i) => (
