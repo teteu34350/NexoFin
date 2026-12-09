@@ -6,18 +6,20 @@ import { addDays, addMonthKey, daysInMonth, monthKeyOf, parseISODate, toISODate 
  * pagamento "Crédito" (estornos no crédito abatem). Nada é gravado: a fatura é
  * só uma visão — as compras continuam sendo os lançamentos.
  *
- * Cada fatura é identificada pelo mês em que FECHA (YYYY-MM).
+ * Cada fatura é identificada pelo mês da sua última compra possível (YYYY-MM).
+ * O fechamento segue o Nubank: no dia do fechamento a compra já vai para a
+ * fatura seguinte (fecha dia 6 → entram as compras até o dia 5).
  */
 
 export interface InvoiceConfig {
-  /** Dia do fechamento (1–31; meses mais curtos usam o último dia). */
+  /** Dia do fechamento, como o banco mostra: compras desse dia em diante vão para a próxima fatura (1–31). */
   closingDay: number;
   /** Dia do vencimento (1–31). Se for menor ou igual ao fechamento, vence no mês seguinte. */
   dueDay: number;
 }
 
-/** Padrão do cartão Nubank do usuário: fecha dia 5 (compras do dia 6 em diante vão para a próxima) e vence dia 13. Ajustável na tela da fatura. */
-export const DEFAULT_INVOICE: InvoiceConfig = { closingDay: 5, dueDay: 13 };
+/** Padrão do cartão Nubank do usuário: fecha dia 6 e vence dia 13. Ajustável na tela da fatura. */
+export const DEFAULT_INVOICE: InvoiceConfig = { closingDay: 6, dueDay: 13 };
 
 export function invoiceConfigOf(s: Pick<Settings, 'cardClosingDay' | 'cardDueDay'>): InvoiceConfig {
   return { closingDay: s.cardClosingDay ?? DEFAULT_INVOICE.closingDay, dueDay: s.cardDueDay ?? DEFAULT_INVOICE.dueDay };
@@ -28,8 +30,8 @@ const dayIn = (key: MonthKey, day: number): ISODate => {
   return toISODate(y, m, Math.min(day, daysInMonth(y, m)));
 };
 
-/** Data de fechamento da fatura que fecha no mês `key`. */
-export const closingDate = (key: MonthKey, cfg: InvoiceConfig) => dayIn(key, cfg.closingDay);
+/** Última data de compra que entra na fatura `key` (o dia anterior ao fechamento). */
+export const closingDate = (key: MonthKey, cfg: InvoiceConfig) => addDays(dayIn(key, cfg.closingDay), -1);
 
 /** Vencimento da fatura que fecha no mês `key`. */
 export function dueDate(key: MonthKey, cfg: InvoiceConfig): ISODate {
@@ -49,7 +51,8 @@ export const isCardTx = (t: Transaction) => t.type !== 'transfer' && t.paymentMe
 export interface Invoice {
   key: MonthKey;
   start: ISODate; // primeira compra possível
-  end: ISODate; // fechamento
+  end: ISODate; // última compra que entra
+  closesOn: ISODate; // dia do fechamento (como o banco mostra)
   due: ISODate;
   total: Cents; // compras − estornos
   items: Transaction[];
@@ -63,7 +66,7 @@ export function buildInvoice(key: MonthKey, txs: Transaction[], cfg: InvoiceConf
   const items = txs.filter((t) => isCardTx(t) && t.date >= start && t.date <= end).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const total = items.reduce((s, t) => s + (t.type === 'expense' ? t.amount : -t.amount), 0);
   const paid = paidKeys.includes(key);
-  return { key, start, end, due: dueDate(key, cfg), total, items, paid, status: paid ? 'paid' : today > end ? 'closed' : 'open' };
+  return { key, start, end, closesOn: addDays(end, 1), due: dueDate(key, cfg), total, items, paid, status: paid ? 'paid' : today > end ? 'closed' : 'open' };
 }
 
 /** Fatura aberta hoje e a última fechada (a que você paga a seguir). */

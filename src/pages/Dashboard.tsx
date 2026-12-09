@@ -239,7 +239,7 @@ export default function Dashboard() {
                     Fatura de {invoiceMonthName(inv.key, cardCfg)}
                   </div>
                   <div className="meta">
-                    {inv.status === 'open' ? `Aberta · fecha ${shortDate(inv.end)}` : `${INVOICE_STATUS[inv.status].label} · vence ${shortDate(inv.due)}`}
+                    {inv.status === 'open' ? `Aberta · fecha ${shortDate(inv.closesOn)}` : `${INVOICE_STATUS[inv.status].label} · vence ${shortDate(inv.due)}`}
                   </div>
                 </div>
                 <span className="value">

@@ -68,7 +68,7 @@ export function InvoiceSheet({ initialKey, onClose }: { initialKey: MonthKey; on
           <div className="row wrap" style={{ marginTop: 6 }}>
             <span className={`badge ${status.badge}`}>{status.label}</span>
             <span className="small muted">
-              {inv.status === 'open' ? `Fecha ${relativeDayLabel(inv.end).toLowerCase()}` : `Fechou ${formatDate(inv.end, settings.dateFormat)}`} · vence {formatDate(inv.due, settings.dateFormat)}
+              {inv.status === 'open' ? `Fecha ${relativeDayLabel(inv.closesOn).toLowerCase()}` : `Fechou ${formatDate(inv.closesOn, settings.dateFormat)}`} · vence {formatDate(inv.due, settings.dateFormat)}
             </span>
           </div>
         </div>
@@ -100,7 +100,7 @@ export function InvoiceSheet({ initialKey, onClose }: { initialKey: MonthKey; on
               <select className="select" value={cfg.closingDay} onChange={(e) => save({ cardClosingDay: Number(e.target.value) })}>
                 {DAYS.map((d) => (
                   <option key={d} value={d}>
-                    {d === 31 ? 'Último dia do mês' : d}
+                    {d}
                   </option>
                 ))}
               </select>
@@ -116,7 +116,7 @@ export function InvoiceSheet({ initialKey, onClose }: { initialKey: MonthKey; on
               </select>
             </label>
           </div>
-          <p className="field-hint" style={{ marginTop: 6 }}>Veja as datas no app do seu banco (a última compra de cada fatura mostra o dia do fechamento). Compras feitas depois do fechamento vão para a fatura seguinte.</p>
+          <p className="field-hint" style={{ marginTop: 6 }}>Use as datas que aparecem no app do seu banco. Compras feitas no dia do fechamento ou depois vão para a fatura seguinte.</p>
         </details>
       </div>
     </Sheet>
