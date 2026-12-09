@@ -19,7 +19,7 @@ import { loadDemoData } from '../services/demo';
 import { carryOverBefore, listOccurrences, monthForecast } from '../services/recurrences';
 import { addDays, addMonthKey, longDateLabel, periodOf, relativeDayLabel, todayISO } from '../utils/dates';
 import { balanceAt, change, dailyBalanceSeries, monthlySeries, summarize, totalsByCategory } from '../utils/finance';
-import { currentInvoices, invoiceConfigOf, invoiceMonthName, invoicesDueIn, isCardTx } from '../utils/invoices';
+import { cashDateOf, currentInvoices, invoiceConfigOf, invoiceMonthName, invoicesDueIn, isCardTx } from '../utils/invoices';
 import { formatPercent } from '../utils/money';
 
 function Delta({ value, invert }: { value: number | null; invert?: boolean }) {
@@ -93,29 +93,29 @@ export default function Dashboard() {
   const carryOn = settings.carryOverBalance === true;
   const cardCfg = invoiceConfigOf(settings);
   const { closingDay, dueDay } = cardCfg;
-  // Cartão: compras no crédito saem do dinheiro quando a fatura vence. Sem "levar sobra",
-  // o previsto do mês usa o vencimento da fatura; com a opção ligada, o saldo já desconta
-  // cada compra na data em que foi feita, então nada muda.
+  // Cartão: compra no crédito só tira dinheiro da conta quando a fatura vence. Saldo e
+  // previsto usam essa data (como o saldo do banco); gráficos e categorias usam a da compra.
+  const cashTxs = useMemo(() => txs?.map((t) => (isCardTx(t) ? { ...t, date: cashDateOf(t, { closingDay, dueDay }) } : t)), [txs, closingDay, dueDay]);
   const forecast = useMemo(() => {
-    if (!recurrences || !txs) return null;
-    const month = monthForecast(recurrences, txs, period, carryOn ? undefined : { closingDay, dueDay });
-    const carry = carryOn && accounts ? carryOverBefore(accounts, txs, period.start) : 0;
+    if (!recurrences || !cashTxs) return null;
+    const month = monthForecast(recurrences, cashTxs, period);
+    const carry = carryOn && accounts ? carryOverBefore(accounts, cashTxs, period.start) : 0;
     return { ...month, carry, value: month.value + carry };
-  }, [recurrences, txs, accounts, period, carryOn, closingDay, dueDay]);
+  }, [recurrences, cashTxs, accounts, period, carryOn]);
 
   // Saldo atual (só com a opção ligada): saldo real das contas hoje, ou no fim do mês exibido.
   const balance = useMemo(() => {
-    if (!carryOn || !accounts || !txs) return null;
+    if (!carryOn || !accounts || !cashTxs) return null;
     const at = period.end < today || today < period.start ? period.end : today;
-    return { now: balanceAt(accounts, txs, at), prev: carryOverBefore(accounts, txs, period.start) };
-  }, [carryOn, accounts, txs, period, today]);
+    return { now: balanceAt(accounts, cashTxs, at), prev: carryOverBefore(accounts, cashTxs, period.start) };
+  }, [carryOn, accounts, cashTxs, period, today]);
 
   const card = useMemo(() => {
     if (!txs?.some(isCardTx)) return null;
     const cfg = { closingDay, dueDay };
     const paid = settings.paidInvoices ?? [];
-    return { ...currentInvoices(txs, cfg, today, paid), dueThisMonth: carryOn ? [] : invoicesDueIn(txs, cfg, period, today, paid) };
-  }, [txs, closingDay, dueDay, settings.paidInvoices, today, period, carryOn]);
+    return { ...currentInvoices(txs, cfg, today, paid), dueThisMonth: invoicesDueIn(txs, cfg, period, today, paid) };
+  }, [txs, closingDay, dueDay, settings.paidInvoices, today, period]);
 
   const budgetAlerts = useMemo(() => {
     if (!budgets || !txs) return [];
@@ -171,8 +171,15 @@ export default function Dashboard() {
                   <Money value={forecast.value} />
                 </span>
               </div>
-              {forecast.incomeCount + forecast.expenseCount > 0 && (
+              {forecast.incomeCount + forecast.expenseCount + (card?.dueThisMonth.length ?? 0) > 0 && (
                 <div className="forecast-detail">
+                  {card?.dueThisMonth
+                    .filter((inv) => inv.due >= today)
+                    .map((inv) => (
+                      <span key={inv.key}>
+                        <Money value={-inv.total} signed tone="expense" /> fatura de {invoiceMonthName(inv.key, cardCfg)} (vence {shortDate(inv.due)})
+                      </span>
+                    ))}
                   {forecast.incomeCount > 0 && (
                     <span>
                       <Money value={forecast.income} signed tone="income" /> em {forecast.incomeCount} {forecast.incomeCount === 1 ? 'entrada prevista' : 'entradas previstas'}
