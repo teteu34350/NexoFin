@@ -16,7 +16,8 @@ export interface InvoiceConfig {
   dueDay: number;
 }
 
-export const DEFAULT_INVOICE: InvoiceConfig = { closingDay: 31, dueDay: 10 };
+/** Padrão: vence dia 14 e fecha 7 dias antes (regra do Nubank). Ajustável na tela da fatura. */
+export const DEFAULT_INVOICE: InvoiceConfig = { closingDay: 7, dueDay: 14 };
 
 export function invoiceConfigOf(s: Pick<Settings, 'cardClosingDay' | 'cardDueDay'>): InvoiceConfig {
   return { closingDay: s.cardClosingDay ?? DEFAULT_INVOICE.closingDay, dueDay: s.cardDueDay ?? DEFAULT_INVOICE.dueDay };

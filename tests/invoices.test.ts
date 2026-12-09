@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { monthForecast } from '../src/services/recurrences';
 import type { Transaction } from '../src/types';
-import { buildInvoice, cashDateOf, currentInvoices, DEFAULT_INVOICE, dueDate, invoiceKeyFor, invoiceMonthName, invoicesDueIn } from '../src/utils/invoices';
+import { buildInvoice, cashDateOf, currentInvoices, DEFAULT_INVOICE as DEFAULT_7_14, dueDate, invoiceKeyFor, invoiceMonthName, invoicesDueIn } from '../src/utils/invoices';
 
 let n = 0;
 const tx = (date: string, amount: number, extra: Partial<Transaction> = {}): Transaction => ({
@@ -9,8 +9,20 @@ const tx = (date: string, amount: number, extra: Partial<Transaction> = {}): Tra
   paymentMethod: 'credit', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...extra,
 });
 
+const DEFAULT_INVOICE = { closingDay: 31, dueDay: 10 };
+
 describe('faturas do cartão', () => {
-  it('fechamento no fim do mês e vencimento no dia 10 do mês seguinte (padrão)', () => {
+  it('padrão: fecha dia 7 e vence dia 14 (fatura de novembro vence 14/12)', () => {
+    const dez = { start: '2026-12-01', end: '2026-12-31' };
+    const txs = [tx('2026-11-07', 20857), tx('2026-11-08', 60000), tx('2026-12-05', 26684), tx('2026-12-08', 999)];
+    const [inv] = invoicesDueIn(txs, DEFAULT_7_14, dez, '2026-12-09');
+    expect(inv).toMatchObject({ key: '2026-12', start: '2026-11-08', end: '2026-12-07', due: '2026-12-14', total: 86684 });
+    expect(invoiceMonthName(inv.key, DEFAULT_7_14)).toBe('novembro');
+    // dezembro desconta só a fatura que vence 14/12 (a compra de 08/12 fica para janeiro)
+    expect(monthForecast([], txs, dez, DEFAULT_7_14).value).toBe(-86684);
+  });
+
+  it('fechamento no fim do mês e vencimento no dia 10 do mês seguinte', () => {
     expect(invoiceKeyFor('2026-11-30', DEFAULT_INVOICE)).toBe('2026-11');
     expect(invoiceKeyFor('2026-12-01', DEFAULT_INVOICE)).toBe('2026-12');
     expect(dueDate('2026-11', DEFAULT_INVOICE)).toBe('2026-12-10');
