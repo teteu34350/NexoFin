@@ -116,7 +116,7 @@ export function InvoiceSheet({ initialKey, onClose }: { initialKey: MonthKey; on
               </select>
             </label>
           </div>
-          <p className="field-hint" style={{ marginTop: 6 }}>Veja as datas no app do seu banco (no Nubank, a fatura fecha 7 dias antes do vencimento). Compras feitas depois do fechamento vão para a fatura seguinte.</p>
+          <p className="field-hint" style={{ marginTop: 6 }}>Veja as datas no app do seu banco (a última compra de cada fatura mostra o dia do fechamento). Compras feitas depois do fechamento vão para a fatura seguinte.</p>
         </details>
       </div>
     </Sheet>

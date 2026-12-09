@@ -16,8 +16,8 @@ export interface InvoiceConfig {
   dueDay: number;
 }
 
-/** Padrão: vence dia 14 e fecha 7 dias antes (regra do Nubank). Ajustável na tela da fatura. */
-export const DEFAULT_INVOICE: InvoiceConfig = { closingDay: 7, dueDay: 14 };
+/** Padrão do cartão Nubank do usuário: fecha dia 5 (compras do dia 6 em diante vão para a próxima) e vence dia 14. Ajustável na tela da fatura. */
+export const DEFAULT_INVOICE: InvoiceConfig = { closingDay: 5, dueDay: 14 };
 
 export function invoiceConfigOf(s: Pick<Settings, 'cardClosingDay' | 'cardDueDay'>): InvoiceConfig {
   return { closingDay: s.cardClosingDay ?? DEFAULT_INVOICE.closingDay, dueDay: s.cardDueDay ?? DEFAULT_INVOICE.dueDay };
@@ -75,12 +75,9 @@ export function currentInvoices(txs: Transaction[], cfg: InvoiceConfig, today: I
   };
 }
 
-/**
- * Nome da fatura pelo mês da maior parte das compras: com fechamento no fim do mês,
- * a que fecha em novembro é a "de novembro"; fechando no início (dia 3), é a do mês anterior.
- */
+/** Nome da fatura pelo mês em que vence: a que vence 14/12 é a "de dezembro". */
 export function invoiceMonthName(key: MonthKey, cfg: InvoiceConfig): string {
-  const { m } = parseISODate(`${cfg.closingDay >= 15 ? key : addMonthKey(key, -1)}-01`);
+  const { m } = parseISODate(dueDate(key, cfg));
   return ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][m - 1];
 }
 
