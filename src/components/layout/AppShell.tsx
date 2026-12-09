@@ -4,6 +4,7 @@ import {
   Calculator,
   Home,
   LayoutGrid,
+  Mic,
   PieChart,
   PiggyBank,
   Plus,
@@ -47,7 +48,7 @@ const SIDE: { section: string | null; items: NavItem[] }[] = [
 ];
 
 export function AppShell() {
-  const { newTransaction } = useEditor();
+  const { newTransaction, voiceEntry } = useEditor();
   const { profile } = useApp();
   return (
     <div className="app">
@@ -56,9 +57,14 @@ export function AppShell() {
           <Logo />
           NexoFin
         </div>
-        <button className="btn btn-primary side-cta" onClick={() => newTransaction('expense')}>
-          <Plus size={18} /> Novo lançamento
-        </button>
+        <div className="side-cta">
+          <button className="btn btn-primary grow" onClick={() => newTransaction('expense')}>
+            <Plus size={18} /> Novo lançamento
+          </button>
+          <button className="btn btn-secondary voice-side" onClick={voiceEntry} aria-label="Lançar por voz" title="Lançar por voz">
+            <Mic size={18} />
+          </button>
+        </div>
         {SIDE.map((group, i) => (
           <div key={i} style={{ display: 'contents' }}>
             {group.section && <div className="side-section">{group.section}</div>}
@@ -105,6 +111,9 @@ export function AppShell() {
           Mais
         </NavLink>
       </nav>
+      <button className="voice-fab" onClick={voiceEntry} aria-label="Lançar por voz" title="Lançar por voz">
+        <Mic size={20} />
+      </button>
     </div>
   );
 }

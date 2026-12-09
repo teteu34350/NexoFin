@@ -302,7 +302,8 @@ button {
     padding: 24px 40px 64px;
   }
   .bottom-nav,
-  .fab {
+  .fab,
+  .voice-fab {
     display: none !important;
   }
   h1 {
@@ -354,7 +355,14 @@ button {
   font-weight: 600;
 }
 .side-cta {
+  display: flex;
+  gap: 8px;
   margin: 0 4px 12px;
+}
+.voice-side {
+  width: 42px;
+  padding: 0;
+  flex: none;
 }
 
 .bottom-nav {
@@ -1441,4 +1449,111 @@ details.disclosure > summary::-webkit-details-marker {
 }
 .fatal .card {
   max-width: 440px;
+}
+
+/* ------------------------------------------------------------------ Lançamento por voz */
+
+.voice-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + 14px);
+  z-index: 29;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-md);
+  transition: transform 0.15s var(--ease);
+}
+.voice-fab:active {
+  transform: scale(0.92);
+}
+
+.voice-listen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 0;
+  text-align: center;
+}
+.voice-mic {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--text);
+  color: var(--bg);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-md);
+  transition: transform 0.15s var(--ease), background 0.15s;
+}
+.voice-mic:active {
+  transform: scale(0.94);
+}
+.voice-mic.on {
+  background: var(--expense);
+  color: #fff;
+  animation: voice-pulse 1.4s ease-out infinite;
+}
+@keyframes voice-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--expense) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 22px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-mic.on {
+    animation: none;
+  }
+}
+.voice-status {
+  min-height: 1.4em;
+  color: var(--text-2);
+  font-size: 15px;
+  max-width: 34ch;
+}
+.voice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  animation: pop-in 0.2s var(--ease);
+}
+.voice-card .card-flat {
+  background: var(--surface);
+}
+.voice-amount {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.voice-desc {
+  font-size: 17px;
+  font-weight: 620;
+}
+.voice-row {
+  padding: 10px 14px;
+  gap: 12px;
+}
+.voice-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.voice-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }

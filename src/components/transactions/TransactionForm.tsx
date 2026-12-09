@@ -43,14 +43,14 @@ export function TransactionForm({ initialType = 'expense', transaction, preset, 
   }, [allAccounts, type]);
   /** Com uma conta só, ela é usada sem perguntar. */
   const singleAccount = accounts?.length === 1;
-  const [amount, setAmount] = useState(transaction ? centsToInput(transaction.amount) : '');
+  const [amount, setAmount] = useState(transaction ? centsToInput(transaction.amount) : preset?.amount ? centsToInput(preset.amount) : '');
   const [description, setDescription] = useState(transaction?.description ?? preset?.description ?? '');
-  const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
+  const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? preset?.categoryId ?? '');
   const [creatingCategory, setCreatingCategory] = useState(false);
-  const [date, setDate] = useState(transaction?.date ?? todayISO());
+  const [date, setDate] = useState(transaction?.date ?? preset?.date ?? todayISO());
   const [accountId, setAccountId] = useState(transaction?.accountId ?? preset?.accountId ?? localStorage.getItem(LAST_ACCOUNT) ?? '');
   const [toAccountId, setToAccountId] = useState(transaction?.toAccountId ?? preset?.toAccountId ?? '');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>(transaction?.paymentMethod ?? ((localStorage.getItem(LAST_PAYMENT) as PaymentMethod) || 'pix'));
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>(transaction?.paymentMethod ?? preset?.paymentMethod ?? ((localStorage.getItem(LAST_PAYMENT) as PaymentMethod) || 'pix'));
   const [notes, setNotes] = useState(transaction?.notes ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
