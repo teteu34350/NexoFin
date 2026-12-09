@@ -92,6 +92,21 @@ describe('parseVoiceEntry', () => {
     expect(parse('dois mil e quinhentos de salário')).toMatchObject({ type: 'income', amount: 250000 });
   });
 
+  it('"mais" é entrada e "menos" é despesa', () => {
+    expect(parse('mais 50 do bico')).toMatchObject({ type: 'income', amount: 5000, description: 'Bico', categoryId: 'cat-inc-extra' });
+    expect(parse('mais cinquenta e dois reais')).toMatchObject({ type: 'income', amount: 5200 });
+    expect(parse('menos R$ 32 de farmácia')).toMatchObject({ type: 'expense', amount: 3200, description: 'Farmácia', categoryId: 'cat-exp-health' });
+    expect(parse('menos 32 reais')).toMatchObject({ type: 'expense', amount: 3200 });
+    expect(parse('+ R$ 50 venda do tênis')).toMatchObject({ type: 'income', amount: 5000 });
+    expect(parse('+50 pix da Ana')).toMatchObject({ type: 'income', amount: 5000 });
+    expect(parse('-32 uber')).toMatchObject({ type: 'expense', amount: 3200, description: 'Uber' });
+    expect(parse('R$ -32,50 lanche')).toMatchObject({ type: 'expense', amount: 3250, description: 'Lanche' });
+    // o sinal vale mais que a categoria deduzida: "mais 100 mercado" é entrada (ex.: reembolso)
+    expect(parse('mais 100 reembolso do mercado').type).toBe('income');
+    // com verbo, "mais" significa "outra vez"
+    expect(parse('gastei mais 50 no mercado')).toMatchObject({ type: 'expense', amount: 5000, description: 'Mercado' });
+  });
+
   it('sem valor devolve null', () => {
     expect(parse('gastei no mercado').amount).toBeNull();
   });

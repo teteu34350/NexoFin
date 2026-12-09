@@ -126,6 +126,8 @@ function mergeNumberWords(tokens: Token[]): Token[] {
 function tokenize(text: string): Token[] {
   const parts = text
     .replace(/(r\$)\s*/gi, 'R$ ')
+    // "+50", "-R$ 32", "R$ -32": o sinal vira uma palavra separada
+    .replace(/([+\-−])(?=\s*(?:r\$\s*)?\d)/gi, ' $1 ')
     .replace(/(\d)\s*(reais|real)\b/gi, '$1 $2')
     .split(/\s+/)
     .map((raw) => raw.replace(/^[“"'(]+|[”"'),.!?;:]+$/g, ''))
@@ -173,7 +175,7 @@ const KEYWORDS: Record<string, string[]> = {
 const FILLER = new Set([
   'eu', 'hoje', 'o', 'a', 'os', 'as', 'um', 'uma', 'no', 'na', 'nos', 'nas', 'de', 'do', 'da', 'dos', 'das', 'em', 'com', 'pelo', 'pela',
   'pra', 'para', 'por', 'e', 'que', 'foi', 'ai', 'tipo', 'mais', 'valor', 'reais', 'real', 'conto', 'contos', 'pila', 'pilas', 'r$', 'rs',
-  'centavos', 'centavo', 'agora', 'acabei', 'acabou', 'lancar', 'lanca', 'lanço', 'lanco', 'registrar', 'registra', 'anota', 'anotar', 'coloca', 'colocar', 'bota',
+  'centavos', 'centavo', 'menos', '+', '-', '−', 'agora', 'acabei', 'acabou', 'lancar', 'lanca', 'lanço', 'lanco', 'registrar', 'registra', 'anota', 'anotar', 'coloca', 'colocar', 'bota',
   'pagamento', 'via', 'usando', 'meu', 'minha', 'ao', 'aos', 'quanto', 'deu',
   ...INCOME_VERBS.filter((v) => !['venda', 'vendi'].includes(v)),
   ...EXPENSE_VERBS,
@@ -285,15 +287,36 @@ function extractDate(tokens: Token[], today: string): string {
   return today;
 }
 
-function extractAmount(tokens: Token[]): number | null {
+const PLUS = new Set(['mais', '+']);
+const MINUS = new Set(['menos', '-', '−']);
+
+/**
+ * Sinal falado antes do valor: "mais 50" / "+50" = entrada; "menos 32" / "-R$ 32" = despesa.
+ * Aceita "R$" entre o sinal e o número, nas duas ordens.
+ */
+function extractSign(tokens: Token[], at: number): 'income' | 'expense' | undefined {
+  for (let k = at - 1; k >= Math.max(0, at - 2); k--) {
+    const t = tokens[k];
+    if (t.used && !CURRENCY_WORDS.has(t.norm)) break;
+    if (PLUS.has(t.norm) || MINUS.has(t.norm)) {
+      t.used = true;
+      return PLUS.has(t.norm) ? 'income' : 'expense';
+    }
+    if (!CURRENCY_WORDS.has(t.norm)) break;
+  }
+  return undefined;
+}
+
+function extractAmount(tokens: Token[]): { cents: number | null; sign?: 'income' | 'expense' } {
   const isCurrency = (i: number) => CURRENCY_WORDS.has(tokens[i]?.norm ?? '');
   const candidates = tokens.map((t, i) => ({ t, i })).filter(({ t }) => t.num !== undefined && !t.used);
-  if (!candidates.length) return null;
+  if (!candidates.length) return { cents: null };
   // Prefere o número junto de "reais"/"R$"; senão, o primeiro número da frase.
   const pick = candidates.find(({ i }) => isCurrency(i - 1) || isCurrency(i + 1)) ?? candidates[0];
   let i = pick.i;
   let value = pick.t.num!;
   tokens[i].used = true;
+  const sign = extractSign(tokens, i);
   if (isCurrency(i - 1)) tokens[i - 1].used = true;
   if (isCurrency(i + 1)) {
     tokens[i + 1].used = true;
@@ -318,7 +341,7 @@ function extractAmount(tokens: Token[]): number | null {
     value /= 100;
     tokens[pick.i + 1].used = true;
   }
-  return Math.round(value * 100);
+  return { cents: Math.round(value * 100), sign };
 }
 
 function extractPayment(tokens: Token[]): PaymentMethod | undefined {
@@ -417,8 +440,11 @@ export function parseVoiceEntry(text: string, ctx: VoiceContext): VoiceDraft {
   const date = extractDate(tokens, today);
   const paymentMethod = extractPayment(tokens);
   const spokenAccount = extractAccount(tokens, accounts);
-  const amount = extractAmount(tokens);
+  const { cents: amount, sign } = extractAmount(tokens);
   const description = buildDescription(tokens);
+
+  // "mais 50" / "menos 32": o sinal define o tipo quando não há verbo ("gastei mais 50" continua despesa)
+  if (!type && sign) type = sign;
 
   if (!type) type = spoken?.kind ?? (paymentMethod ? 'expense' : undefined);
 
