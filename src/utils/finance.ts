@@ -139,3 +139,48 @@ export function change(current: number, previous: number): number | null {
   if (!previous) return null;
   return ((current - previous) / Math.abs(previous)) * 100;
 }
+
+export type ExpenseGrouping = 'category' | 'paymentMethod' | 'account';
+
+export interface ExpenseGroup {
+  key: string;
+  total: Cents;
+  count: number;
+  previous: Cents; // mesmo grupo no período de comparação
+  transactions: Transaction[];
+}
+
+/** Agrupa despesas do período (e do período anterior, para comparação). */
+export function groupExpenses(txs: Transaction[], period: Period, by: ExpenseGrouping, previous?: Period): ExpenseGroup[] {
+  const keyOf = (t: Transaction) => (by === 'category' ? t.categoryId : by === 'account' ? t.accountId : t.paymentMethod) ?? '__none__';
+  const map = new Map<string, ExpenseGroup>();
+  const get = (key: string) => {
+    let g = map.get(key);
+    if (!g) map.set(key, (g = { key, total: 0, count: 0, previous: 0, transactions: [] }));
+    return g;
+  };
+  for (const t of txs) {
+    if (t.type !== 'expense') continue;
+    if (t.date >= period.start && t.date <= period.end) {
+      const g = get(keyOf(t));
+      g.total += t.amount;
+      g.count++;
+      g.transactions.push(t);
+    } else if (previous && t.date >= previous.start && t.date <= previous.end) {
+      get(keyOf(t)).previous += t.amount;
+    }
+  }
+  for (const g of map.values()) g.transactions.sort((a, b) => b.amount - a.amount || b.date.localeCompare(a.date));
+  return [...map.values()].filter((g) => g.total > 0).sort((a, b) => b.total - a.total);
+}
+
+/** Total de despesas por dia do período. */
+export function dailyExpenses(txs: Transaction[], period: Period): { date: ISODate; total: Cents }[] {
+  const byDay = new Map<ISODate, Cents>();
+  for (const t of txs) {
+    if (t.type === 'expense' && t.date >= period.start && t.date <= period.end) byDay.set(t.date, (byDay.get(t.date) ?? 0) + t.amount);
+  }
+  const out: { date: ISODate; total: Cents }[] = [];
+  for (let d = period.start; d <= period.end; d = addDays(d, 1)) out.push({ date: d, total: byDay.get(d) ?? 0 });
+  return out;
+}

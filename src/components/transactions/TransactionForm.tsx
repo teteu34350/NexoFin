@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Copy, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Copy, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useFeedback } from '../../context/FeedbackContext';
 import { useAccounts, useCategories } from '../../hooks/useData';
@@ -10,6 +10,7 @@ import { DEFAULT_CATEGORY_ORDER } from '../../db/defaults';
 import type { PaymentMethod, Transaction, TransactionType } from '../../types';
 import { addDays, todayISO } from '../../utils/dates';
 import { centsToInput, parseMoney, validateAmount } from '../../utils/money';
+import { CategoryForm } from '../categories/CategoryForm';
 import { Chip, Segmented } from '../ui/Controls';
 import { Field } from '../ui/Field';
 import { IconChip } from '../ui/Icons';
@@ -35,6 +36,7 @@ export function TransactionForm({ initialType = 'expense', transaction, onClose 
   const [amount, setAmount] = useState(transaction ? centsToInput(transaction.amount) : '');
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
+  const [creatingCategory, setCreatingCategory] = useState(false);
   const [date, setDate] = useState(transaction?.date ?? todayISO());
   const [accountId, setAccountId] = useState(transaction?.accountId ?? localStorage.getItem(LAST_ACCOUNT) ?? '');
   const [toAccountId, setToAccountId] = useState(transaction?.toAccountId ?? '');
@@ -242,6 +244,9 @@ export function TransactionForm({ initialType = 'expense', transaction, onClose 
                   {c.name}
                 </Chip>
               ))}
+              <button type="button" className="chip chip-add" onClick={() => setCreatingCategory(true)}>
+                <Plus size={14} /> Nova categoria
+              </button>
             </div>
             {errors.categoryId && <span className="field-error">{errors.categoryId}</span>}
           </div>
@@ -331,6 +336,9 @@ export function TransactionForm({ initialType = 'expense', transaction, onClose 
         )}
         <button type="submit" hidden />
       </form>
+      {creatingCategory && categories && type !== 'transfer' && (
+        <CategoryForm kind={type} all={categories} onClose={() => setCreatingCategory(false)} onSaved={(c) => setCategoryId(c.id)} />
+      )}
     </Sheet>
   );
 }

@@ -93,3 +93,40 @@ describe('metas', () => {
     expect(goalProgress(goal, [c('2026-01-02', 600000)], '2026-02-01').status).toBe('completed');
   });
 });
+
+import { dailyExpenses, groupExpenses } from '../src/utils/finance';
+import type { Transaction } from '../src/types';
+
+describe('agrupamento de gastos', () => {
+  const tx = (id: string, date: string, amount: number, categoryId: string, paymentMethod: Transaction['paymentMethod'] = 'pix', type: Transaction['type'] = 'expense'): Transaction => ({
+    id, type, description: id, amount, date, accountId: 'a', categoryId, paymentMethod, createdAt: '', updatedAt: '',
+  });
+  const txs = [
+    tx('mercado', '2026-03-02', 10000, 'food'),
+    tx('feira', '2026-03-05', 5000, 'food', 'cash'),
+    tx('uber', '2026-03-05', 3000, 'transport'),
+    tx('salario', '2026-03-05', 900000, 'salary', undefined, 'income'),
+    tx('mercado-fev', '2026-02-10', 20000, 'food'),
+  ];
+  const period = { start: '2026-03-01', end: '2026-03-31' };
+  const prev = { start: '2026-02-01', end: '2026-02-28' };
+
+  it('agrupa por categoria, ordena e compara com o mês anterior', () => {
+    const g = groupExpenses(txs, period, 'category', prev);
+    expect(g.map((x) => [x.key, x.total, x.count, x.previous])).toEqual([
+      ['food', 15000, 2, 20000],
+      ['transport', 3000, 1, 0],
+    ]);
+    expect(g[0].transactions.map((t) => t.id)).toEqual(['mercado', 'feira']);
+  });
+
+  it('agrupa por forma de pagamento e ignora entradas', () => {
+    const g = groupExpenses(txs, period, 'paymentMethod');
+    expect(g.map((x) => [x.key, x.total])).toEqual([['pix', 13000], ['cash', 5000]]);
+  });
+
+  it('soma gastos por dia', () => {
+    const d = dailyExpenses(txs, { start: '2026-03-01', end: '2026-03-05' });
+    expect(d.map((x) => x.total)).toEqual([0, 10000, 0, 0, 8000]);
+  });
+});

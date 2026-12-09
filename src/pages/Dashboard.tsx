@@ -297,7 +297,9 @@ export default function Dashboard() {
             <section className="card">
               <div className="card-header">
                 <h2>Gastos por categoria</h2>
-                <Money value={data.s.expense} className="small muted" />
+                <Link to="/gastos" className="small">
+                  Ver detalhes
+                </Link>
               </div>
               {data.byCategory.length ? <CategoryDonut totals={data.byCategory} categories={catMap} /> : <p className="muted small">Nenhuma despesa neste mês.</p>}
             </section>

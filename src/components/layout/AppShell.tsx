@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   PieChart,
   Plus,
+  Receipt,
   Repeat,
   Settings,
   ShieldCheck,
@@ -27,6 +28,7 @@ const SIDE: { section: string | null; items: NavItem[] }[] = [
   { section: null, items: [
     { to: '/', label: 'Início', icon: Home, end: true },
     { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight },
+    { to: '/gastos', label: 'Gastos', icon: Receipt },
     { to: '/contas', label: 'Contas e carteiras', icon: Landmark },
     { to: '/recorrentes', label: 'Recorrentes', icon: Repeat },
   ] },

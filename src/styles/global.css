@@ -892,6 +892,10 @@ input[type='date']::-webkit-date-and-time-value {
   background: var(--text);
   color: var(--bg);
 }
+.chip-add {
+  border-style: dashed;
+  color: var(--accent, var(--text-2));
+}
 .chip .dot {
   width: 8px;
   height: 8px;

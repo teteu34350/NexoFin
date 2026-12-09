@@ -39,3 +39,12 @@ export function MonthlyHistoryChart(props: ComponentProps<typeof History>) {
     </Suspense>
   );
 }
+
+const Daily = lazy(() => import('./DailySpendingChart').then((m) => ({ default: m.DailySpendingChart })));
+export function DailySpendingChart(props: ComponentProps<typeof Daily>) {
+  return (
+    <Suspense fallback={<Placeholder />}>
+      <Daily {...props} />
+    </Suspense>
+  );
+}
