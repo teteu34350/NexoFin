@@ -1,0 +1,82 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { db } from '../db/database';
+import { defaultProfile, defaultSettings } from '../db/defaults';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import type { MonthKey, Profile, Settings } from '../types';
+import { financialMonthOf, periodOf, todayISO, type Period } from '../utils/dates';
+
+interface AppState {
+  ready: boolean;
+  settings: Settings;
+  profile: Profile;
+  currency: string;
+  /** Valores ocultos (modo privacidade). */
+  hidden: boolean;
+  toggleHidden: () => void;
+  resolvedTheme: 'light' | 'dark';
+  month: MonthKey;
+  setMonth: (m: MonthKey) => void;
+  period: Period;
+  currentMonth: MonthKey;
+}
+
+const Ctx = createContext<AppState | null>(null);
+const FALLBACK_SETTINGS = defaultSettings(new Date(0).toISOString());
+const FALLBACK_PROFILE = defaultProfile(new Date(0).toISOString());
+const HIDE_KEY = 'nexofin:hidden';
+const THEME_KEY = 'nexofin:theme';
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const settingsRow = useLiveQuery(() => db.settings.get('me'), []);
+  const profileRow = useLiveQuery(() => db.profile.get('me'), []);
+  const settings = settingsRow ?? FALLBACK_SETTINGS;
+  const profile = profileRow ?? FALLBACK_PROFILE;
+  const ready = settingsRow !== undefined && profileRow !== undefined;
+
+  // Tema
+  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const resolvedTheme = settings.theme === 'system' ? (prefersDark ? 'dark' : 'light') : settings.theme;
+  useEffect(() => {
+    if (!ready) return;
+    document.documentElement.dataset.theme = resolvedTheme;
+    localStorage.setItem(THEME_KEY, settings.theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    meta?.setAttribute('content', resolvedTheme === 'dark' ? '#0b0d12' : '#f6f7f9');
+  }, [resolvedTheme, settings.theme, ready]);
+
+  // Privacidade: preferência padrão vem das configurações; alternância vale para a sessão do aparelho
+  const [hiddenOverride, setHiddenOverride] = useState<boolean | null>(() => {
+    const v = localStorage.getItem(HIDE_KEY);
+    return v === null ? null : v === '1';
+  });
+  const hidden = hiddenOverride ?? settings.hideValuesByDefault;
+  const toggleHidden = useCallback(() => {
+    setHiddenOverride((prev) => {
+      const next = !(prev ?? settings.hideValuesByDefault);
+      localStorage.setItem(HIDE_KEY, next ? '1' : '0');
+      return next;
+    });
+  }, [settings.hideValuesByDefault]);
+
+  // Mês selecionado
+  const currentMonth = financialMonthOf(todayISO(), settings.monthStartDay);
+  const [month, setMonthState] = useState<MonthKey>(() => sessionStorage.getItem('nexofin:month') ?? currentMonth);
+  const setMonth = useCallback((m: MonthKey) => {
+    sessionStorage.setItem('nexofin:month', m);
+    setMonthState(m);
+  }, []);
+  const period = useMemo(() => periodOf(month, settings.monthStartDay), [month, settings.monthStartDay]);
+
+  const value = useMemo<AppState>(
+    () => ({ ready, settings, profile, currency: profile.currency || 'BRL', hidden, toggleHidden, resolvedTheme, month, setMonth, period, currentMonth }),
+    [ready, settings, profile, hidden, toggleHidden, resolvedTheme, month, setMonth, period, currentMonth],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useApp(): AppState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useApp fora do AppProvider');
+  return v;
+}
