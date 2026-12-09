@@ -84,14 +84,6 @@ export function invoiceMonthName(key: MonthKey, cfg: InvoiceConfig): string {
   return ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][m - 1];
 }
 
-/**
- * Data em que um lançamento mexe no dinheiro: compra no crédito só sai da conta
- * quando a fatura vence; o resto, na própria data.
- */
-export function cashDateOf(t: Transaction, cfg: InvoiceConfig): ISODate {
-  return isCardTx(t) ? dueDate(invoiceKeyFor(t.date, cfg), cfg) : t.date;
-}
-
 /** Faturas que vencem dentro do período (para mostrar no previsto do mês). */
 export function invoicesDueIn(txs: Transaction[], cfg: InvoiceConfig, period: { start: ISODate; end: ISODate }, today: ISODate, paidKeys: string[] = []): Invoice[] {
   const keys = new Set<MonthKey>();
@@ -101,4 +93,18 @@ export function invoicesDueIn(txs: Transaction[], cfg: InvoiceConfig, period: { 
     if (due >= period.start && due <= period.end) keys.add(k);
   }
   return [...keys].map((k) => buildInvoice(k, txs, cfg, today, paidKeys)).filter((i) => i.items.length > 0);
+}
+
+/**
+ * Parte das faturas que vencem no período feita ANTES do período.
+ * As compras no crédito já descontam no mês em que são feitas; no mês em que a
+ * fatura vence, falta descontar só o que foi comprado nos meses anteriores
+ * (ex.: em dezembro, a parte de novembro da fatura que vence 14/12).
+ */
+export function priorInvoiceDue(txs: Transaction[], cfg: InvoiceConfig, period: { start: ISODate; end: ISODate }, today: ISODate, paidKeys: string[] = []) {
+  const invoices = invoicesDueIn(txs, cfg, period, today, paidKeys).map((inv) => ({
+    ...inv,
+    prior: inv.items.filter((t) => t.date < period.start).reduce((s, t) => s + (t.type === 'expense' ? t.amount : -t.amount), 0),
+  }));
+  return { invoices: invoices.filter((i) => i.prior !== 0), amount: invoices.reduce((s, i) => s + i.prior, 0) };
 }

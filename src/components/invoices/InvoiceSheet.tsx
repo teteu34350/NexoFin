@@ -74,7 +74,7 @@ export function InvoiceSheet({ initialKey, onClose }: { initialKey: MonthKey; on
         </div>
 
         <p className="small muted">
-          Compras de {formatDate(inv.start, settings.dateFormat)} a {formatDate(inv.end, settings.dateFormat)} pagas no crédito. A fatura é só para consulta: não vira um lançamento, então nada é contado em dobro. No “Previsto para o fim do mês”, ela entra no mês do vencimento.
+          Compras de {formatDate(inv.start, settings.dateFormat)} a {formatDate(inv.end, settings.dateFormat)} pagas no crédito. A fatura é só para consulta: não vira um lançamento. Cada compra já desconta no previsto do mês em que foi feita, e o mês do vencimento desconta também a parte comprada nos meses anteriores.
         </p>
 
         {inv.items.length === 0 ? (

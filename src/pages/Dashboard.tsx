@@ -19,7 +19,7 @@ import { loadDemoData } from '../services/demo';
 import { carryOverBefore, listOccurrences, monthForecast } from '../services/recurrences';
 import { addDays, addMonthKey, longDateLabel, periodOf, relativeDayLabel, todayISO } from '../utils/dates';
 import { balanceAt, change, dailyBalanceSeries, monthlySeries, summarize, totalsByCategory } from '../utils/finance';
-import { cashDateOf, currentInvoices, invoiceConfigOf, invoiceMonthName, invoicesDueIn, isCardTx } from '../utils/invoices';
+import { currentInvoices, invoiceConfigOf, invoiceMonthName, isCardTx, priorInvoiceDue } from '../utils/invoices';
 import { formatPercent } from '../utils/money';
 
 function Delta({ value, invert }: { value: number | null; invert?: boolean }) {
@@ -93,29 +93,31 @@ export default function Dashboard() {
   const carryOn = settings.carryOverBalance === true;
   const cardCfg = invoiceConfigOf(settings);
   const { closingDay, dueDay } = cardCfg;
-  // Cartão: compra no crédito só tira dinheiro da conta quando a fatura vence. Saldo e
-  // previsto usam essa data (como o saldo do banco); gráficos e categorias usam a da compra.
-  const cashTxs = useMemo(() => txs?.map((t) => (isCardTx(t) ? { ...t, date: cashDateOf(t, { closingDay, dueDay }) } : t)), [txs, closingDay, dueDay]);
-  const forecast = useMemo(() => {
-    if (!recurrences || !cashTxs) return null;
-    const month = monthForecast(recurrences, cashTxs, period);
-    const carry = carryOn && accounts ? carryOverBefore(accounts, cashTxs, period.start) : 0;
-    return { ...month, carry, value: month.value + carry };
-  }, [recurrences, cashTxs, accounts, period, carryOn]);
-
-  // Saldo atual (só com a opção ligada): saldo real das contas hoje, ou no fim do mês exibido.
-  const balance = useMemo(() => {
-    if (!carryOn || !accounts || !cashTxs) return null;
-    const at = period.end < today || today < period.start ? period.end : today;
-    return { now: balanceAt(accounts, cashTxs, at), prev: carryOverBefore(accounts, cashTxs, period.start) };
-  }, [carryOn, accounts, cashTxs, period, today]);
-
+  // Cartão: cada compra no crédito já desconta no dia em que é feita. Sem "levar sobra", o mês
+  // em que a fatura vence também desconta a parte dela comprada nos meses anteriores (em
+  // dezembro, a parte de novembro da fatura de 14/12). Com a opção ligada, essa parte já
+  // está na sobra trazida dos meses anteriores, então nada é somado de novo.
   const card = useMemo(() => {
     if (!txs?.some(isCardTx)) return null;
     const cfg = { closingDay, dueDay };
     const paid = settings.paidInvoices ?? [];
-    return { ...currentInvoices(txs, cfg, today, paid), dueThisMonth: invoicesDueIn(txs, cfg, period, today, paid) };
-  }, [txs, closingDay, dueDay, settings.paidInvoices, today, period]);
+    return { ...currentInvoices(txs, cfg, today, paid), due: carryOn ? null : priorInvoiceDue(txs, cfg, period, today, paid) };
+  }, [txs, closingDay, dueDay, settings.paidInvoices, today, period, carryOn]);
+
+  const forecast = useMemo(() => {
+    if (!recurrences || !txs) return null;
+    const month = monthForecast(recurrences, txs, period);
+    const carry = carryOn && accounts ? carryOverBefore(accounts, txs, period.start) : 0;
+    const invoice = card?.due?.amount ?? 0;
+    return { ...month, carry, invoice, value: month.value + carry - invoice };
+  }, [recurrences, txs, accounts, period, carryOn, card]);
+
+  // Saldo atual (só com a opção ligada): saldo real das contas hoje, ou no fim do mês exibido.
+  const balance = useMemo(() => {
+    if (!carryOn || !accounts || !txs) return null;
+    const at = period.end < today || today < period.start ? period.end : today;
+    return { now: balanceAt(accounts, txs, at), prev: carryOverBefore(accounts, txs, period.start) };
+  }, [carryOn, accounts, txs, period, today]);
 
   const budgetAlerts = useMemo(() => {
     if (!budgets || !txs) return [];
@@ -171,15 +173,8 @@ export default function Dashboard() {
                   <Money value={forecast.value} />
                 </span>
               </div>
-              {forecast.incomeCount + forecast.expenseCount + (card?.dueThisMonth.length ?? 0) > 0 && (
+              {forecast.incomeCount + forecast.expenseCount > 0 && (
                 <div className="forecast-detail">
-                  {card?.dueThisMonth
-                    .filter((inv) => inv.due >= today)
-                    .map((inv) => (
-                      <span key={inv.key}>
-                        <Money value={-inv.total} signed tone="expense" /> fatura de {invoiceMonthName(inv.key, cardCfg)} (vence {shortDate(inv.due)})
-                      </span>
-                    ))}
                   {forecast.incomeCount > 0 && (
                     <span>
                       <Money value={forecast.income} signed tone="income" /> em {forecast.incomeCount} {forecast.incomeCount === 1 ? 'entrada prevista' : 'entradas previstas'}
@@ -210,10 +205,10 @@ export default function Dashboard() {
             <Money value={forecast?.value ?? 0} />
           </div>
           <div className="forecast-detail" style={{ marginTop: 8 }}>
-            {forecast && forecast.incomeCount + forecast.expenseCount === 0 && !card?.dueThisMonth.length && <span className="muted">Entradas menos despesas deste mês</span>}
-            {card?.dueThisMonth.map((inv) => (
+            {forecast && forecast.incomeCount + forecast.expenseCount === 0 && !forecast.invoice && <span className="muted">Entradas menos despesas deste mês</span>}
+            {card?.due?.invoices.map((inv) => (
               <button key={inv.key} className="link-btn muted" style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit' }} onClick={() => setInvoiceKey(inv.key)}>
-                <Money value={-inv.total} signed tone="expense" /> fatura de {invoiceMonthName(inv.key, cardCfg)} ({inv.paid ? 'paga' : `vence ${shortDate(inv.due)}`})
+                <Money value={-inv.prior} signed tone="expense" /> da fatura {inv.paid ? 'paga' : `que vence ${shortDate(inv.due)}`} (compras de meses anteriores)
               </button>
             ))}
             {forecast && forecast.incomeCount > 0 && (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { monthForecast } from '../src/services/recurrences';
 import type { Transaction } from '../src/types';
-import { buildInvoice, cashDateOf, currentInvoices, DEFAULT_INVOICE as DEFAULT_7_14, dueDate, invoiceKeyFor, invoiceMonthName, invoicesDueIn } from '../src/utils/invoices';
+import { buildInvoice, currentInvoices, DEFAULT_INVOICE as DEFAULT_7_14, dueDate, invoiceKeyFor, invoiceMonthName, invoicesDueIn, priorInvoiceDue } from '../src/utils/invoices';
 
 let n = 0;
 const tx = (date: string, amount: number, extra: Partial<Transaction> = {}): Transaction => ({
@@ -18,8 +18,9 @@ describe('faturas do cartão', () => {
     const [inv] = invoicesDueIn(txs, DEFAULT_7_14, dez, '2026-12-09');
     expect(inv).toMatchObject({ key: '2026-12', start: '2026-11-08', end: '2026-12-07', due: '2026-12-14', total: 86684 });
     expect(invoiceMonthName(inv.key, DEFAULT_7_14)).toBe('novembro');
-    // dezembro desconta só a fatura que vence 14/12 (a compra de 08/12 fica para janeiro)
-    expect(monthForecast([], txs, dez, DEFAULT_7_14).value).toBe(-86684);
+    // dezembro: compras do próprio mês já descontam; da fatura de 14/12 falta só a parte de novembro
+    expect(monthForecast([], txs, dez).value).toBe(-26684 - 999);
+    expect(priorInvoiceDue(txs, DEFAULT_7_14, dez, '2026-12-09').amount).toBe(60000);
   });
 
   it('fechamento no fim do mês e vencimento no dia 10 do mês seguinte', () => {
@@ -53,7 +54,7 @@ describe('faturas do cartão', () => {
     expect(buildInvoice('2026-11', txs, DEFAULT_INVOICE, '2026-12-09', ['2026-11']).status).toBe('paid');
   });
 
-  it('previsto de dezembro desconta a fatura de novembro e não as compras de dezembro no crédito', () => {
+  it('previsto de dezembro desconta as compras de dezembro e também a fatura de novembro', () => {
     const dez = { start: '2026-12-01', end: '2026-12-31' };
     const txs = [
       tx('2026-11-20', 87752), // fatura de novembro, vence 10/12
@@ -62,8 +63,8 @@ describe('faturas do cartão', () => {
       tx('2026-12-03', 3000, { paymentMethod: 'pix' }),
     ];
     expect(monthForecast([], txs, dez).value).toBe(100000 - 19789 - 3000);
-    expect(monthForecast([], txs, dez, DEFAULT_INVOICE).value).toBe(100000 - 87752 - 3000);
-    expect(cashDateOf(txs[1], DEFAULT_INVOICE)).toBe('2027-01-10');
+    // previsto de dezembro = mês (com as compras de dezembro no crédito) − parte de novembro da fatura
+    expect(priorInvoiceDue(txs, DEFAULT_INVOICE, dez, '2026-12-09').amount).toBe(87752);
     expect(invoicesDueIn(txs, DEFAULT_INVOICE, dez, '2026-12-09').map((i) => [i.key, i.total])).toEqual([['2026-11', 87752]]);
   });
 });

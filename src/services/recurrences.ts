@@ -3,7 +3,6 @@ import type { Account, Cents, Frequency, ISODate, PaymentMethod, Recurrence, Tra
 import { addDays, todayISO } from '../utils/dates';
 import { newId, nowISO } from '../utils/id';
 import { balanceAt } from '../utils/finance';
-import { cashDateOf, type InvoiceConfig } from '../utils/invoices';
 import { occurrencesBetween } from '../utils/recurrence';
 import { recurrenceSchema, validate } from './schemas';
 
@@ -185,16 +184,11 @@ export function carryOverBefore(accounts: Account[], txs: Transaction[], before:
   return balanceAt(accounts, txs, addDays(before, -1));
 }
 
-/**
- * Com `card`, compras no crédito contam no mês em que a fatura vence (quando o dinheiro
- * sai de fato), e não na data da compra.
- */
-export function monthForecast(recs: Recurrence[], txs: Transaction[], period: { start: ISODate; end: ISODate }, card?: InvoiceConfig): MonthForecast {
+export function monthForecast(recs: Recurrence[], txs: Transaction[], period: { start: ISODate; end: ISODate }): MonthForecast {
   let postedIncome = 0;
   let postedExpense = 0;
   for (const t of txs) {
-    const date = card ? cashDateOf(t, card) : t.date;
-    if (date < period.start || date > period.end) continue;
+    if (t.date < period.start || t.date > period.end) continue;
     if (t.type === 'income') postedIncome += t.amount;
     else if (t.type === 'expense') postedExpense += t.amount;
   }
