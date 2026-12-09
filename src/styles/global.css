@@ -541,6 +541,45 @@ a.list-item:hover {
   margin-top: 6px;
   font-variant-numeric: tabular-nums;
 }
+.forecast {
+  display: block;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+}
+.forecast-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.forecast-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-2);
+}
+.forecast-value {
+  font-size: 22px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.forecast-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
 @media (min-width: 960px) {
   .hero-value {
     font-size: 46px;
@@ -1268,9 +1307,40 @@ input[type='date']::-webkit-date-and-time-value {
 
 .donut-layout {
   display: grid;
-  grid-template-columns: 150px 1fr;
+  grid-template-columns: var(--donut-size, 150px) 1fr;
   gap: 16px;
   align-items: center;
+}
+@media (max-width: 559px) {
+  .donut-responsive {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .donut-responsive .donut-legend {
+    width: 100%;
+  }
+}
+.donut-chart {
+  position: relative;
+}
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  line-height: 1.15;
+}
+.donut-center .tiny {
+  color: var(--text-2);
+}
+.donut-center strong {
+  font-size: 13px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
 }
 .donut-legend {
   display: flex;

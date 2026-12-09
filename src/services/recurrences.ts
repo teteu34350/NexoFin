@@ -1,5 +1,5 @@
 import { db } from '../db/database';
-import type { Frequency, ISODate, PaymentMethod, Recurrence, Transaction } from '../types';
+import type { Cents, Frequency, ISODate, PaymentMethod, Recurrence, Transaction } from '../types';
 import { addDays, todayISO } from '../utils/dates';
 import { newId, nowISO } from '../utils/id';
 import { occurrencesBetween } from '../utils/recurrence';
@@ -135,4 +135,29 @@ export function listOccurrences(recs: Recurrence[], txs: Transaction[], from: IS
     }
   }
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+export interface PendingForecast {
+  /** Vencimentos ainda não lançados, em ordem de data. */
+  items: Occurrence[];
+  expense: Cents;
+  income: Cents;
+  expenseCount: number;
+  incomeCount: number;
+}
+
+/** Recorrências previstas no intervalo que ainda não viraram lançamento (inclui as atrasadas a partir de `from`). */
+export function pendingForecast(recs: Recurrence[], txs: Transaction[], from: ISODate, to: ISODate): PendingForecast {
+  const items = listOccurrences(recs, txs, from, to).filter((o) => !o.transactionId);
+  const out: PendingForecast = { items, expense: 0, income: 0, expenseCount: 0, incomeCount: 0 };
+  for (const o of items) {
+    if (o.recurrence.type === 'expense') {
+      out.expense += o.recurrence.amount;
+      out.expenseCount++;
+    } else {
+      out.income += o.recurrence.amount;
+      out.incomeCount++;
+    }
+  }
+  return out;
 }

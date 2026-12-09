@@ -4,7 +4,7 @@ import { deleteAccount, saveAccount } from '../src/services/accounts';
 import { copyBudgets, setBudget } from '../src/services/budgets';
 import { deleteCategory, saveCategory } from '../src/services/categories';
 import { addContribution, deleteGoal, saveGoal } from '../src/services/goals';
-import { listOccurrences, processRecurrences, registerOccurrence, saveRecurrence } from '../src/services/recurrences';
+import { listOccurrences, pendingForecast, processRecurrences, registerOccurrence, saveRecurrence } from '../src/services/recurrences';
 import { deleteTransaction, duplicateTransaction, saveTransaction } from '../src/services/transactions';
 import { loadDemoData, removeDemoData } from '../src/services/demo';
 import { balanceAt, balancesByAccount, summarize } from '../src/utils/finance';
@@ -144,6 +144,19 @@ describe('recorrências', () => {
     expect(await db.transactions.count()).toBe(0);
     const occ = listOccurrences([rec], [], '2026-03-01', '2026-04-30');
     expect(occ.map((o) => o.date)).toEqual(['2026-03-20', '2026-04-20']);
+  });
+
+  it('previsão do mês desconta só vencimentos ainda não pagos', async () => {
+    const luz = await saveRecurrence({ description: 'Energia', type: 'expense', amount: 18000, categoryId: 'cat-exp-bills', accountId: 'acc-wallet', frequency: 'monthly', startDate: '2026-12-05', autoGenerate: false });
+    const net = await saveRecurrence({ description: 'Internet', type: 'expense', amount: 9990, categoryId: 'cat-exp-bills', accountId: 'acc-wallet', frequency: 'monthly', startDate: '2026-12-20', autoGenerate: false });
+    const sal = await saveRecurrence({ description: 'Salário', type: 'income', amount: 300000, categoryId: 'cat-inc-salary', accountId: 'acc-wallet', frequency: 'monthly', startDate: '2026-12-28', autoGenerate: false });
+    await registerOccurrence(luz.id, '2026-12-05'); // já paga
+    const txs = await db.transactions.toArray();
+    const f = pendingForecast([luz, net, sal], txs, '2026-12-01', '2026-12-31');
+    expect(f.expense).toBe(9990);
+    expect(f.expenseCount).toBe(1);
+    expect(f.income).toBe(300000);
+    expect(f.items.map((o) => o.recurrence.description)).toEqual(['Internet', 'Salário']);
   });
 });
 

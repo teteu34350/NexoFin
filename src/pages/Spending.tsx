@@ -1,6 +1,6 @@
 import { ChevronDown, CreditCard, Landmark, Plus, Receipt, TrendingDown, TrendingUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { DailySpendingChart } from '../components/charts/LazyCharts';
+import { CategoryDonut, DailySpendingChart } from '../components/charts/LazyCharts';
 import { EmptyState, ProgressBar, Segmented } from '../components/ui/Controls';
 import { IconChip } from '../components/ui/Icons';
 import { Money } from '../components/ui/Money';
@@ -140,6 +140,28 @@ export default function Spending() {
                 { value: 'account', label: 'Conta' },
               ]}
             />
+
+            {by === 'category' && (
+              <section className="card">
+                <div className="card-header">
+                  <h2>Gastos por categoria</h2>
+                </div>
+                <CategoryDonut
+                  totals={data.groups.map((g) => ({ categoryId: g.key, total: g.total, count: g.count }))}
+                  categories={catMap}
+                  size={172}
+                  responsive
+                  center={
+                    <>
+                      <span className="tiny">Total</span>
+                      <strong>
+                        <Money value={data.total} />
+                      </strong>
+                    </>
+                  }
+                />
+              </section>
+            )}
 
             <section className="card-flat list" aria-label="Gastos agrupados">
               {data.groups.map((g) => {

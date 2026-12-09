@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, BarChart3, CalendarClock, Sparkles, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CalendarClock, Receipt, Sparkles, Target, TrendingDown, TrendingUp } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -15,7 +15,7 @@ import { useFeedback } from '../context/FeedbackContext';
 import { db } from '../db/database';
 import { useAccounts, useById, useCategories, useRecurrences, useTransactions } from '../hooks/useData';
 import { loadDemoData } from '../services/demo';
-import { listOccurrences } from '../services/recurrences';
+import { listOccurrences, pendingForecast } from '../services/recurrences';
 import { addDays, addMonthKey, longDateLabel, periodOf, relativeDayLabel, todayISO } from '../utils/dates';
 import { balanceAt, change, dailyBalanceSeries, monthlySeries, summarize, totalsByCategory } from '../utils/finance';
 import { formatPercent } from '../utils/money';
@@ -86,6 +86,17 @@ export default function Dashboard() {
     return listOccurrences(recurrences.filter((r) => r.type === 'expense'), txs, today, addDays(today, 7)).filter((o) => !o.transactionId).slice(0, 4);
   }, [recurrences, txs, today]);
 
+  // Saldo previsto: desconta vencimentos ainda não pagos até o fim do mês exibido
+  const forecast = useMemo(() => {
+    if (!recurrences || !txs || !accounts || !data || data.isPast) return null;
+    const from = periodOf(currentMonth, settings.monthStartDay).start;
+    const pending = pendingForecast(recurrences, txs, from, period.end);
+    const endBalance = balanceAt(accounts, txs, period.end);
+    const scheduled = endBalance - data.balance; // lançamentos já registrados com data futura
+    if (!pending.expenseCount && !pending.incomeCount && !scheduled) return null;
+    return { ...pending, scheduled, value: endBalance - pending.expense + pending.income };
+  }, [recurrences, txs, accounts, data, currentMonth, settings.monthStartDay, period.end]);
+
   const budgetAlerts = useMemo(() => {
     if (!budgets || !txs) return [];
     const spent = new Map(totalsByCategory(txs, 'expense', period).map((t) => [t.categoryId, t.total]));
@@ -130,6 +141,35 @@ export default function Dashboard() {
             </span>
           )}
         </div>
+        {forecast && (
+          <Link to="/recorrentes" className="forecast" aria-label="Saldo previsto para o fim do mês">
+            <div className="forecast-main">
+              <span className="forecast-label">
+                <CalendarClock size={15} /> Previsto para o fim do mês
+              </span>
+              <span className={`forecast-value ${forecast.value < 0 ? 'expense' : ''}`}>
+                <Money value={forecast.value} />
+              </span>
+            </div>
+            <div className="forecast-detail">
+              {forecast.expenseCount > 0 && (
+                <span>
+                  <Money value={-forecast.expense} signed /> em {forecast.expenseCount} {forecast.expenseCount === 1 ? 'conta a vencer' : 'contas a vencer'}
+                </span>
+              )}
+              {forecast.incomeCount > 0 && (
+                <span>
+                  <Money value={forecast.income} signed /> em {forecast.incomeCount === 1 ? 'entrada prevista' : `${forecast.incomeCount} entradas previstas`}
+                </span>
+              )}
+              {forecast.scheduled !== 0 && (
+                <span>
+                  <Money value={forecast.scheduled} signed /> em lançamentos agendados
+                </span>
+              )}
+            </div>
+          </Link>
+        )}
       </section>
 
       <section className="stats" aria-label="Resumo do mês">
@@ -182,11 +222,11 @@ export default function Dashboard() {
           </span>
           Meta
         </button>
-        <button className="quick-action" onClick={() => navigate('/relatorios')}>
+        <button className="quick-action" onClick={() => navigate('/gastos')}>
           <span className="qa-icon">
-            <BarChart3 size={18} />
+            <Receipt size={18} />
           </span>
-          Relatórios
+          Gastos
         </button>
       </section>
 

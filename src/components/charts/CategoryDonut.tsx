@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import type { Category, Cents } from '../../types';
 import type { CategoryTotal } from '../../utils/finance';
@@ -25,16 +26,17 @@ export function buildSlices(totals: CategoryTotal[], categories: Map<string, Cat
   return top;
 }
 
-export function CategoryDonut({ totals, categories }: { totals: CategoryTotal[]; categories: Map<string, Category> }) {
+export function CategoryDonut({ totals, categories, size = 150, center, responsive }: { totals: CategoryTotal[]; categories: Map<string, Category>; size?: number; center?: ReactNode; responsive?: boolean }) {
   const c = useChartColors();
   const fmt = useMoneyFormatter();
   const slices = buildSlices(totals, categories, c.neutral);
   return (
-    <div className="donut-layout">
-      <div style={{ width: 150, height: 150 }}>
+    <div className={`donut-layout ${responsive ? 'donut-responsive' : ''}`} style={{ ['--donut-size' as string]: `${size}px` }}>
+      <div className="donut-chart" style={{ width: size, height: size }}>
+        {center && <div className="donut-center">{center}</div>}
         <ResponsiveContainer>
           <PieChart>
-            <Pie data={slices} dataKey="total" nameKey="name" innerRadius={48} outerRadius={72} paddingAngle={slices.length > 1 ? 2 : 0} stroke={c.surface} strokeWidth={2} isAnimationActive={false}>
+            <Pie data={slices} dataKey="total" nameKey="name" innerRadius={Math.round(size * 0.33)} outerRadius={Math.round(size * 0.48)} paddingAngle={slices.length > 1 ? 2 : 0} stroke={c.surface} strokeWidth={2} isAnimationActive={false}>
               {slices.map((s) => (
                 <Cell key={s.id} fill={s.color} />
               ))}
