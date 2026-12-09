@@ -4,7 +4,7 @@ import { deleteAccount, saveAccount } from '../src/services/accounts';
 import { copyBudgets, setBudget } from '../src/services/budgets';
 import { deleteCategory, saveCategory } from '../src/services/categories';
 import { addContribution, deleteGoal, saveGoal } from '../src/services/goals';
-import { listOccurrences, pendingForecast, processRecurrences, registerOccurrence, saveRecurrence } from '../src/services/recurrences';
+import { listOccurrences, monthForecast, pendingForecast, processRecurrences, registerOccurrence, saveRecurrence } from '../src/services/recurrences';
 import { deleteTransaction, duplicateTransaction, saveTransaction } from '../src/services/transactions';
 import { loadDemoData, removeDemoData } from '../src/services/demo';
 import { balanceAt, balancesByAccount, summarize } from '../src/utils/finance';
@@ -144,6 +144,21 @@ describe('recorrências', () => {
     expect(await db.transactions.count()).toBe(0);
     const occ = listOccurrences([rec], [], '2026-03-01', '2026-04-30');
     expect(occ.map((o) => o.date)).toEqual(['2026-03-20', '2026-04-20']);
+  });
+
+  it('previsto do mês usa só o próprio mês: salário 1600 − aluguel 600 = 1000', async () => {
+    // sobra de novembro não deve entrar
+    await saveTransaction({ type: 'income', amount: 50000, description: 'Extra', categoryId: 'cat-inc-extra', accountId: 'acc-wallet', date: '2026-11-10' });
+    const sal = await saveRecurrence({ description: 'Salário', type: 'income', amount: 160000, categoryId: 'cat-inc-salary', accountId: 'acc-wallet', frequency: 'monthly', startDate: '2026-12-20', autoGenerate: false });
+    const alu = await saveRecurrence({ description: 'Aluguel', type: 'expense', amount: 60000, categoryId: 'cat-exp-home', accountId: 'acc-wallet', frequency: 'monthly', startDate: '2026-12-15', autoGenerate: false });
+    const dez = { start: '2026-12-01', end: '2026-12-31' };
+    expect(monthForecast([sal, alu], await db.transactions.toArray(), dez).value).toBe(100000);
+    // pagar o aluguel não muda o previsto; uma despesa nova reduz
+    await registerOccurrence(alu.id, '2026-12-15');
+    await saveTransaction({ type: 'expense', amount: 5000, description: 'Mercado', categoryId: 'cat-exp-food', accountId: 'acc-wallet', date: '2026-12-16' });
+    const f = monthForecast([sal, alu], await db.transactions.toArray(), dez);
+    expect(f.value).toBe(95000);
+    expect(f.expenseCount).toBe(0);
   });
 
   it('previsão do mês desconta só vencimentos ainda não pagos', async () => {

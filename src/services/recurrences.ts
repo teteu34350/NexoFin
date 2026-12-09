@@ -161,3 +161,27 @@ export function pendingForecast(recs: Recurrence[], txs: Transaction[], from: IS
   }
   return out;
 }
+
+export interface MonthForecast extends PendingForecast {
+  /** Entradas e despesas já lançadas no mês. */
+  postedIncome: Cents;
+  postedExpense: Cents;
+  /** Resultado previsto do mês: (entradas lançadas + previstas) − (despesas lançadas + previstas). */
+  value: Cents;
+}
+
+/**
+ * Previsão considerando apenas o próprio mês: não inclui saldo de meses anteriores
+ * nem saldo inicial das contas. Transferências não contam (só mudam o dinheiro de lugar).
+ */
+export function monthForecast(recs: Recurrence[], txs: Transaction[], period: { start: ISODate; end: ISODate }): MonthForecast {
+  let postedIncome = 0;
+  let postedExpense = 0;
+  for (const t of txs) {
+    if (t.date < period.start || t.date > period.end) continue;
+    if (t.type === 'income') postedIncome += t.amount;
+    else if (t.type === 'expense') postedExpense += t.amount;
+  }
+  const pending = pendingForecast(recs, txs, period.start, period.end);
+  return { ...pending, postedIncome, postedExpense, value: postedIncome + pending.income - postedExpense - pending.expense };
+}

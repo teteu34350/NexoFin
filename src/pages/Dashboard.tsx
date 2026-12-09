@@ -15,9 +15,9 @@ import { useFeedback } from '../context/FeedbackContext';
 import { db } from '../db/database';
 import { useAccounts, useById, useCategories, useRecurrences, useTransactions } from '../hooks/useData';
 import { loadDemoData } from '../services/demo';
-import { listOccurrences, pendingForecast } from '../services/recurrences';
+import { listOccurrences, monthForecast } from '../services/recurrences';
 import { addDays, addMonthKey, longDateLabel, periodOf, relativeDayLabel, todayISO } from '../utils/dates';
-import { balanceAt, change, dailyBalanceSeries, monthlySeries, summarize, totalsByCategory } from '../utils/finance';
+import { change, dailyBalanceSeries, monthlySeries, summarize, totalsByCategory } from '../utils/finance';
 import { formatPercent } from '../utils/money';
 
 function Delta({ value, invert }: { value: number | null; invert?: boolean }) {
@@ -81,17 +81,12 @@ export default function Dashboard() {
     return listOccurrences(recurrences.filter((r) => r.type === 'expense'), txs, today, addDays(today, 7)).filter((o) => !o.transactionId).slice(0, 4);
   }, [recurrences, txs, today]);
 
-  // Saldo previsto para o fim do mês exibido: tudo o que já foi lançado até lá,
-  // menos as contas recorrentes ainda não pagas e mais as entradas fixas ainda não recebidas
-  // (vencidas ou não). Meses passados mostram o saldo real no fim do mês.
+  // Previsto para o fim do mês: considera só o mês exibido (sem saldo de meses anteriores).
+  // Entradas − despesas já lançadas, mais entradas fixas a receber, menos contas a vencer.
   const forecast = useMemo(() => {
-    if (!recurrences || !txs || !accounts || !data) return null;
-    const endBalance = balanceAt(accounts, txs, period.end);
-    if (data.isPast) return { expense: 0, income: 0, expenseCount: 0, incomeCount: 0, value: endBalance };
-    const from = periodOf(currentMonth, settings.monthStartDay).start;
-    const pending = pendingForecast(recurrences, txs, from, period.end);
-    return { ...pending, value: endBalance - pending.expense + pending.income };
-  }, [recurrences, txs, accounts, data, currentMonth, settings.monthStartDay, period.end]);
+    if (!recurrences || !txs) return null;
+    return monthForecast(recurrences, txs, period);
+  }, [recurrences, txs, period]);
 
   const budgetAlerts = useMemo(() => {
     if (!budgets || !txs) return [];
@@ -125,7 +120,7 @@ export default function Dashboard() {
       <section className="hero" aria-label="Saldo previsto">
         <div className="hero-label">
           {data.isPast ? (
-            'Saldo no fim do mês'
+            'Resultado do mês'
           ) : (
             <>
               <CalendarClock size={15} /> Previsto para o fim do mês
@@ -136,9 +131,7 @@ export default function Dashboard() {
           <Money value={forecast?.value ?? 0} />
         </div>
         <div className="forecast-detail" style={{ marginTop: 8 }}>
-          <Link to="/contas">
-            {accounts!.length} {accounts!.length === 1 ? 'conta' : 'contas'}
-          </Link>
+          {forecast && forecast.incomeCount + forecast.expenseCount === 0 && <span className="muted">Entradas menos despesas deste mês</span>}
           {forecast && forecast.incomeCount > 0 && (
             <Link to="/recorrentes" className="muted">
               <Money value={forecast.income} signed tone="income" /> em {forecast.incomeCount} {forecast.incomeCount === 1 ? 'entrada prevista' : 'entradas previstas'}
