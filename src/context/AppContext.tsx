@@ -59,13 +59,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, [settings.hideValuesByDefault]);
 
-  // Mês selecionado
-  const currentMonth = financialMonthOf(todayISO(), settings.monthStartDay);
-  const [month, setMonthState] = useState<MonthKey>(() => sessionStorage.getItem('nexofin:month') ?? currentMonth);
-  const setMonth = useCallback((m: MonthKey) => {
-    sessionStorage.setItem('nexofin:month', m);
-    setMonthState(m);
+  // Hoje: atualizado ao voltar para o app e a cada minuto, para o mês virar sozinho
+  // mesmo com o app aberto em segundo plano desde o mês anterior.
+  const [today, setToday] = useState(todayISO);
+  useEffect(() => {
+    const refresh = () => setToday(todayISO());
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
   }, []);
+
+  // Mês selecionado: só fica guardado quando a pessoa escolhe outro mês; senão acompanha o atual.
+  const currentMonth = financialMonthOf(today, settings.monthStartDay);
+  const [picked, setPicked] = useState<MonthKey | null>(() => sessionStorage.getItem('nexofin:month'));
+  const month = picked ?? currentMonth;
+  const setMonth = useCallback(
+    (m: MonthKey) => {
+      if (m === currentMonth) sessionStorage.removeItem('nexofin:month');
+      else sessionStorage.setItem('nexofin:month', m);
+      setPicked(m === currentMonth ? null : m);
+    },
+    [currentMonth],
+  );
   const period = useMemo(() => periodOf(month, settings.monthStartDay), [month, settings.monthStartDay]);
 
   const value = useMemo<AppState>(

@@ -1248,6 +1248,12 @@ input[type='date']::-webkit-date-and-time-value {
   padding: 6px 4px;
   border-radius: 8px;
 }
+.month-switcher .label .range {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+}
 .month-switcher .label:hover {
   background: var(--surface-2);
 }

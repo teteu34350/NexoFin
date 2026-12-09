@@ -2,11 +2,16 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { addMonthKey, monthLabel, monthName } from '../../utils/dates';
+
+/** "11/11" */
+const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 import { Sheet } from './Sheet';
 
 /** Seletor de mês e ano. */
 export function MonthSwitcher() {
-  const { month, setMonth, currentMonth } = useApp();
+  const { month, setMonth, currentMonth, period, settings } = useApp();
+  // Mês financeiro que não começa no dia 1: mostra as datas para não confundir ("novembro" = 11/11 a 10/12)
+  const custom = settings.monthStartDay > 1;
   const [picking, setPicking] = useState(false);
   const [year, setYear] = useState(() => Number(month.slice(0, 4)));
   return (
@@ -24,6 +29,7 @@ export function MonthSwitcher() {
           aria-label="Escolher mês e ano"
         >
           {monthLabel(month)}
+          {custom && <span className="range">{dm(period.start)} a {dm(period.end)}</span>}
         </button>
         <button className="icon-btn sm" onClick={() => setMonth(addMonthKey(month, 1))} aria-label="Próximo mês">
           <ChevronRight size={18} />
