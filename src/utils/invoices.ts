@@ -16,8 +16,8 @@ export interface InvoiceConfig {
   dueDay: number;
 }
 
-/** Padrão do cartão Nubank do usuário: fecha dia 5 (compras do dia 6 em diante vão para a próxima) e vence dia 14. Ajustável na tela da fatura. */
-export const DEFAULT_INVOICE: InvoiceConfig = { closingDay: 5, dueDay: 14 };
+/** Padrão do cartão Nubank do usuário: fecha dia 5 (compras do dia 6 em diante vão para a próxima) e vence dia 13. Ajustável na tela da fatura. */
+export const DEFAULT_INVOICE: InvoiceConfig = { closingDay: 5, dueDay: 13 };
 
 export function invoiceConfigOf(s: Pick<Settings, 'cardClosingDay' | 'cardDueDay'>): InvoiceConfig {
   return { closingDay: s.cardClosingDay ?? DEFAULT_INVOICE.closingDay, dueDay: s.cardDueDay ?? DEFAULT_INVOICE.dueDay };

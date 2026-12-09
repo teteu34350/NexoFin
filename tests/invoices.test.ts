@@ -12,15 +12,15 @@ const tx = (date: string, amount: number, extra: Partial<Transaction> = {}): Tra
 const DEFAULT_INVOICE = { closingDay: 31, dueDay: 10 };
 
 describe('faturas do cartão', () => {
-  it('padrão: fecha dia 5 e vence dia 14 (fatura de dezembro vence 14/12)', () => {
+  it('padrão: fecha dia 5 e vence dia 13 (fatura de dezembro vence 13/12)', () => {
     const dez = { start: '2026-12-01', end: '2026-12-31' };
     const txs = [tx('2026-11-05', 20857), tx('2026-11-06', 60000), tx('2026-12-05', 26684), tx('2026-12-06', 999)];
     const [inv] = invoicesDueIn(txs, PADRAO, dez, '2026-12-09');
-    expect(inv).toMatchObject({ key: '2026-12', start: '2026-11-06', end: '2026-12-05', due: '2026-12-14', total: 86684 });
+    expect(inv).toMatchObject({ key: '2026-12', start: '2026-11-06', end: '2026-12-05', due: '2026-12-13', total: 86684 });
     expect(invoiceMonthName(inv.key, PADRAO)).toBe('dezembro');
     // a compra de 06/12 já é da fatura de janeiro
     expect(invoiceMonthName(invoiceKeyFor('2026-12-06', PADRAO), PADRAO)).toBe('janeiro');
-    // dezembro: compras do próprio mês já descontam; da fatura de 14/12 falta só a parte de novembro
+    // dezembro: compras do próprio mês já descontam; da fatura de 13/12 falta só a parte de novembro
     expect(monthForecast([], txs, dez).value).toBe(-26684 - 999);
     expect(priorInvoiceDue(txs, PADRAO, dez, '2026-12-09').amount).toBe(60000);
   });
