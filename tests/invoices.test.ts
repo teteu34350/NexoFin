@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { monthForecast } from '../src/services/recurrences';
+import type { Transaction } from '../src/types';
+import { buildInvoice, cashDateOf, currentInvoices, DEFAULT_INVOICE, dueDate, invoiceKeyFor, invoiceMonthName, invoicesDueIn } from '../src/utils/invoices';
+
+let n = 0;
+const tx = (date: string, amount: number, extra: Partial<Transaction> = {}): Transaction => ({
+  id: `t${n++}`, type: 'expense', description: 'x', amount, date, accountId: 'acc', categoryId: 'c',
+  paymentMethod: 'credit', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...extra,
+});
+
+describe('faturas do cartão', () => {
+  it('fechamento no fim do mês e vencimento no dia 10 do mês seguinte (padrão)', () => {
+    expect(invoiceKeyFor('2026-11-30', DEFAULT_INVOICE)).toBe('2026-11');
+    expect(invoiceKeyFor('2026-12-01', DEFAULT_INVOICE)).toBe('2026-12');
+    expect(dueDate('2026-11', DEFAULT_INVOICE)).toBe('2026-12-10');
+    expect(dueDate('2026-02', DEFAULT_INVOICE)).toBe('2026-03-10');
+    expect(invoiceMonthName('2026-11', DEFAULT_INVOICE)).toBe('novembro');
+  });
+
+  it('fechamento no início do mês (dia 3, vence dia 10 do mesmo mês)', () => {
+    const cfg = { closingDay: 3, dueDay: 10 };
+    expect(invoiceKeyFor('2026-11-03', cfg)).toBe('2026-11');
+    expect(invoiceKeyFor('2026-11-04', cfg)).toBe('2026-12');
+    expect(dueDate('2026-12', cfg)).toBe('2026-12-10');
+    expect(invoiceMonthName('2026-12', cfg)).toBe('novembro');
+    const inv = buildInvoice('2026-12', [tx('2026-11-03', 1), tx('2026-11-04', 100), tx('2026-12-03', 50), tx('2026-12-04', 7)], cfg, '2026-12-09');
+    expect(inv).toMatchObject({ start: '2026-11-04', end: '2026-12-03', total: 150, status: 'closed' });
+  });
+
+  it('soma compras, abate estornos e ignora o que não é crédito', () => {
+    const txs = [
+      tx('2026-11-05', 10000),
+      tx('2026-11-11', 166, { type: 'income' }),
+      tx('2026-11-12', 5000, { paymentMethod: 'pix' }),
+      tx('2026-12-01', 2000),
+    ];
+    const { open, closed } = currentInvoices(txs, DEFAULT_INVOICE, '2026-12-09', ['2026-10']);
+    expect(closed).toMatchObject({ key: '2026-11', total: 9834, due: '2026-12-10', status: 'closed' });
+    expect(open).toMatchObject({ key: '2026-12', total: 2000, status: 'open' });
+    expect(buildInvoice('2026-11', txs, DEFAULT_INVOICE, '2026-12-09', ['2026-11']).status).toBe('paid');
+  });
+
+  it('previsto de dezembro desconta a fatura de novembro e não as compras de dezembro no crédito', () => {
+    const dez = { start: '2026-12-01', end: '2026-12-31' };
+    const txs = [
+      tx('2026-11-20', 87752), // fatura de novembro, vence 10/12
+      tx('2026-12-05', 19789), // fatura de dezembro, vence 10/01
+      tx('2026-12-02', 100000, { type: 'income', paymentMethod: 'pix' }),
+      tx('2026-12-03', 3000, { paymentMethod: 'pix' }),
+    ];
+    expect(monthForecast([], txs, dez).value).toBe(100000 - 19789 - 3000);
+    expect(monthForecast([], txs, dez, DEFAULT_INVOICE).value).toBe(100000 - 87752 - 3000);
+    expect(cashDateOf(txs[1], DEFAULT_INVOICE)).toBe('2027-01-10');
+    expect(invoicesDueIn(txs, DEFAULT_INVOICE, dez, '2026-12-09').map((i) => [i.key, i.total])).toEqual([['2026-11', 87752]]);
+  });
+});

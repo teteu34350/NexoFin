@@ -154,6 +154,9 @@ export const settingsSchema = z.object({
   notifyDaysBefore: z.number().int().min(0).max(30),
   backupReminderDays: z.number().int().min(1).max(365),
   carryOverBalance: z.boolean().optional(),
+  cardClosingDay: z.number().int().min(1).max(31).optional(),
+  cardDueDay: z.number().int().min(1).max(31).optional(),
+  paidInvoices: z.array(z.string().regex(/^\d{4}-\d{2}$/)).max(240).optional(),
   updatedAt: isoDateTime,
 });
 

@@ -1,9 +1,10 @@
-import { ArrowDownLeft, ArrowUpRight, CalendarClock, Receipt, Sparkles, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CalendarClock, ChevronRight, CreditCard, Receipt, Sparkles, Target, TrendingDown, TrendingUp } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BalanceChart, CategoryDonut, IncomeExpenseChart, MonthlyHistoryChart } from '../components/charts/LazyCharts';
 import { BackupReminder, DemoDataNotice, ReceivablesNotice } from '../components/dashboard/Notices';
+import { INVOICE_STATUS, InvoiceSheet } from '../components/invoices/InvoiceSheet';
 import { TransactionRow } from '../components/transactions/TransactionRow';
 import { EmptyState, ProgressBar } from '../components/ui/Controls';
 import { Money } from '../components/ui/Money';
@@ -18,6 +19,7 @@ import { loadDemoData } from '../services/demo';
 import { carryOverBefore, listOccurrences, monthForecast } from '../services/recurrences';
 import { addDays, addMonthKey, longDateLabel, periodOf, relativeDayLabel, todayISO } from '../utils/dates';
 import { balanceAt, change, dailyBalanceSeries, monthlySeries, summarize, totalsByCategory } from '../utils/finance';
+import { currentInvoices, invoiceConfigOf, invoiceMonthName, invoicesDueIn, isCardTx } from '../utils/invoices';
 import { formatPercent } from '../utils/money';
 
 function Delta({ value, invert }: { value: number | null; invert?: boolean }) {
@@ -31,6 +33,9 @@ function Delta({ value, invert }: { value: number | null; invert?: boolean }) {
     </span>
   );
 }
+
+/** "10/12" */
+const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 function greeting() {
   const h = new Date().getHours();
@@ -50,6 +55,7 @@ export default function Dashboard() {
   const accMap = useById(accounts);
   const budgets = useLiveQuery(() => db.budgets.where('month').equals(month).toArray(), [month]);
   const [loadingDemo, setLoadingDemo] = useState(false);
+  const [invoiceKey, setInvoiceKey] = useState<string | null>(null);
   const today = todayISO();
 
   const data = useMemo(() => {
@@ -85,12 +91,17 @@ export default function Dashboard() {
   // menos contas a vencer. Por padrão considera só o mês exibido; com "Levar sobra para o
   // próximo mês" ligado, soma também a sobra (ou falta) acumulada dos meses anteriores.
   const carryOn = settings.carryOverBalance === true;
+  const cardCfg = invoiceConfigOf(settings);
+  const { closingDay, dueDay } = cardCfg;
+  // Cartão: compras no crédito saem do dinheiro quando a fatura vence. Sem "levar sobra",
+  // o previsto do mês usa o vencimento da fatura; com a opção ligada, o saldo já desconta
+  // cada compra na data em que foi feita, então nada muda.
   const forecast = useMemo(() => {
     if (!recurrences || !txs) return null;
-    const month = monthForecast(recurrences, txs, period);
+    const month = monthForecast(recurrences, txs, period, carryOn ? undefined : { closingDay, dueDay });
     const carry = carryOn && accounts ? carryOverBefore(accounts, txs, period.start) : 0;
     return { ...month, carry, value: month.value + carry };
-  }, [recurrences, txs, accounts, period, carryOn]);
+  }, [recurrences, txs, accounts, period, carryOn, closingDay, dueDay]);
 
   // Saldo atual (só com a opção ligada): saldo real das contas hoje, ou no fim do mês exibido.
   const balance = useMemo(() => {
@@ -98,6 +109,13 @@ export default function Dashboard() {
     const at = period.end < today || today < period.start ? period.end : today;
     return { now: balanceAt(accounts, txs, at), prev: carryOverBefore(accounts, txs, period.start) };
   }, [carryOn, accounts, txs, period, today]);
+
+  const card = useMemo(() => {
+    if (!txs?.some(isCardTx)) return null;
+    const cfg = { closingDay, dueDay };
+    const paid = settings.paidInvoices ?? [];
+    return { ...currentInvoices(txs, cfg, today, paid), dueThisMonth: carryOn ? [] : invoicesDueIn(txs, cfg, period, today, paid) };
+  }, [txs, closingDay, dueDay, settings.paidInvoices, today, period, carryOn]);
 
   const budgetAlerts = useMemo(() => {
     if (!budgets || !txs) return [];
@@ -185,7 +203,12 @@ export default function Dashboard() {
             <Money value={forecast?.value ?? 0} />
           </div>
           <div className="forecast-detail" style={{ marginTop: 8 }}>
-            {forecast && forecast.incomeCount + forecast.expenseCount === 0 && <span className="muted">Entradas menos despesas deste mês</span>}
+            {forecast && forecast.incomeCount + forecast.expenseCount === 0 && !card?.dueThisMonth.length && <span className="muted">Entradas menos despesas deste mês</span>}
+            {card?.dueThisMonth.map((inv) => (
+              <button key={inv.key} className="link-btn muted" style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit' }} onClick={() => setInvoiceKey(inv.key)}>
+                <Money value={-inv.total} signed tone="expense" /> fatura de {invoiceMonthName(inv.key, cardCfg)} ({inv.paid ? 'paga' : `vence ${shortDate(inv.due)}`})
+              </button>
+            ))}
             {forecast && forecast.incomeCount > 0 && (
               <Link to="/recorrentes" className="muted">
                 <Money value={forecast.income} signed tone="income" /> em {forecast.incomeCount} {forecast.incomeCount === 1 ? 'entrada prevista' : 'entradas previstas'}
@@ -197,6 +220,32 @@ export default function Dashboard() {
               </Link>
             )}
           </div>
+        </section>
+      )}
+
+      {card && (
+        <section className="card-flat list" aria-label="Fatura do cartão">
+          {[card.closed, card.open]
+            .filter((inv) => inv.items.length > 0 || inv === card.open)
+            .map((inv) => (
+              <button key={inv.key} className="list-item" onClick={() => setInvoiceKey(inv.key)}>
+                <span className="icon-chip">
+                  <CreditCard size={18} />
+                </span>
+                <div className="grow">
+                  <div className="title">
+                    Fatura de {invoiceMonthName(inv.key, cardCfg)}
+                  </div>
+                  <div className="meta">
+                    {inv.status === 'open' ? `Aberta · fecha ${shortDate(inv.end)}` : `${INVOICE_STATUS[inv.status].label} · vence ${shortDate(inv.due)}`}
+                  </div>
+                </div>
+                <span className="value">
+                  <Money value={inv.total} />
+                </span>
+                <ChevronRight size={16} className="subtle" />
+              </button>
+            ))}
         </section>
       )}
 
@@ -397,6 +446,7 @@ export default function Dashboard() {
           </section>
         </>
       )}
+      {invoiceKey && <InvoiceSheet initialKey={invoiceKey} onClose={() => setInvoiceKey(null)} />}
     </div>
   );
 }

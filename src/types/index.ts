@@ -149,6 +149,11 @@ export interface Settings {
   backupReminderDays: number;
   /** Soma ao mês a sobra (ou falta) acumulada dos meses anteriores. Opcional: ausente = desligado. */
   carryOverBalance?: boolean;
+  /** Cartão de crédito: dia do fechamento e do vencimento da fatura. Ausente = 31 e 10. */
+  cardClosingDay?: number;
+  cardDueDay?: number;
+  /** Faturas marcadas como pagas (mês de fechamento, YYYY-MM). */
+  paidInvoices?: string[];
   updatedAt: ISODateTime;
 }
 
